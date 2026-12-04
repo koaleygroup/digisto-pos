@@ -37,10 +37,6 @@ if (WIN32)
 endif()
 
 qt_add_executable(digisto-pos ${SOURCES}
-    src/mb/checkout.cpp
-    src/mb/dashboard.cpp
-    src/mb/organization.cpp
-    src/mb/supply.cpp
     src/config.hpp.in)
 
 # Qt for iOS sets MACOSX_BUNDLE_GUI_IDENTIFIER automatically since Qt 6.1.
