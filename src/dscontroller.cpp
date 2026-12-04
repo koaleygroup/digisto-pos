@@ -42,8 +42,8 @@ DsController::DsController(QObject *parent)
     config["scriptsDir"] = (fs(baseDir.toStdString()) / "scripts").string();
     config["poolSize"] = 6;
 
-    // Instantiate Worker thread, connect exit func and start the thread.
-    mbWorker = new MantisBaseImpl(config);
+    // Instantiate backend worker thread from shared digisto-mb library.
+    mbWorker = new digisto::mb::MantisBaseHost(config);
     connect(mbWorker, &QThread::finished, &QObject::deleteLater);
     mbWorker->start();
 

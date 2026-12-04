@@ -28,7 +28,6 @@ set(SOURCES
 
     src/permissionmanager.h src/permissionmanager.cpp
     src/singleinstanceguard.h src/singleinstanceguard.cpp
-    src/mb/mantisbaseimpl.h src/mb/mantisbaseimpl.cpp
 )
 
 if (WIN32)
@@ -69,7 +68,9 @@ target_link_libraries(digisto-pos
 # MantisBase dependency for digisto pos
 set(MantisBase_DIR ${CMAKE_CURRENT_SOURCE_DIR}/3rdParty/mantisbase/cmake)
 find_package(MantisBase REQUIRED)
-target_link_libraries(digisto-pos PRIVATE mantisbase::shared)
+
+add_subdirectory(digisto-mb)
+target_link_libraries(digisto-pos PRIVATE digisto-mb)
 
 
 include(GNUInstallDirs)

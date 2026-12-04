@@ -17,7 +17,7 @@
 #include <QTcpServer>
 #include <QHostAddress>
 
-#include "mb/mantisbaseimpl.h"
+#include "mantisbasehost.h"
 
 class DsController : public QObject
 {
@@ -143,7 +143,7 @@ private:
     QVariantMap m_organization;
     QString m_baseUrl;
     bool m_isLoggedIn;
-    MantisBaseImpl* mbWorker;
+    digisto::mb::MantisBaseHost* mbWorker;
     QString m_digistoBaseDir;
 };
 
