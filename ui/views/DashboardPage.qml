@@ -575,7 +575,7 @@ DsPage {
         id: fetchLast10SalesDataRequest
         token: dsController.token
         baseUrl: dsController.baseUrl
-        path: "/api/collections/sales_view/records"
+        path: "/api/collections/sales/records"
     }
 
     // ------------------------------------------------------- //

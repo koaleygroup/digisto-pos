@@ -1,12 +1,15 @@
 #include "schema.h"
 
 #include <QDebug>
+#include <string>
 
 #include <mantisbase/mantisbase.h>
+#include <mantisbase/core/database.h>
 #include <mantisbase/core/models/access_rules.h>
 #include <mantisbase/core/models/auth_methods.h>
 #include <mantisbase/core/models/entity_schema.h>
 #include <mantisbase/core/models/entity_schema_field.h>
+#include <soci/soci.h>
 
 namespace digisto::mb {
 
@@ -164,18 +167,35 @@ void ensureSuppliers(::mb::MantisBase& app)
     createIfMissing(app, schema);
 }
 
-void ensureSalesView(::mb::MantisBase& app)
+void dropBrokenSalesView(::mb::MantisBase& app)
 {
-    // Compatibility view used by existing QML sales/dashboard queries.
-    ::mb::MbEntitySchema schema(app, "sales_view", "view");
-    schema.setHasApi(true);
-    schema.setListRule(authTellersRule());
-    schema.setGetRule(authTellersRule());
-    schema.setViewQuery(
-        "SELECT id, created, updated, totals, payments, teller, discount, profit, organization "
-        "FROM sales");
+    // Older bootstraps could create a sales_view row without `fields`, which
+    // makes list/read handlers throw. Prefer querying `sales` directly.
+    try {
+        auto sql = app.db().session();
+        std::string id;
+        std::string schemaJson;
+        *sql << "SELECT id, schema FROM mb_tables "
+                "WHERE json_extract(schema, '$.name') = 'sales_view'",
+            soci::into(id), soci::into(schemaJson);
 
-    createIfMissing(app, schema);
+        if (!sql->got_data() || id.empty() || schemaJson.empty()) {
+            return;
+        }
+
+        const auto table = ::mb::json::parse(schemaJson);
+        const bool missingFields = !table.contains("fields")
+                || !table["fields"].is_array()
+                || table["fields"].empty();
+        if (!missingFields) {
+            return;
+        }
+
+        ::mb::MbEntitySchema::dropTable(app, id);
+        qInfo() << "Dropped broken Digisto entity: sales_view";
+    } catch (const std::exception& e) {
+        qWarning() << "Failed repairing sales_view:" << e.what();
+    }
 }
 
 } // namespace
@@ -188,7 +208,7 @@ void ensureDigistoSchema(::mb::MantisBase& app)
     ensureSaleItems(app);
     ensureSupply(app);
     ensureSuppliers(app);
-    ensureSalesView(app);
+    dropBrokenSalesView(app);
 }
 
 } // namespace digisto::mb
