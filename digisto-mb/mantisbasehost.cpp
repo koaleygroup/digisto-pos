@@ -26,11 +26,59 @@
 
 namespace digisto::mb {
 
-MantisBaseHost::MantisBaseHost(mb::json config)
-    : m_app(mb::MantisBase::create(config)),
-      m_host(config.contains("serve") && config["serve"].contains("host") ? config["serve"]["host"].get<std::string>() : "127.0.0.1"),
-      m_port(config.contains("serve") && config["serve"].contains("port") ? config["serve"]["port"].get<int>() : 7070)
+namespace {
+
+::mb::json makeCombinedModeConfig(const QString& baseDir, int port, bool devMode, QString* outDataDir)
 {
+    namespace fs = std::filesystem;
+    const auto base = fs::path(baseDir.toStdString());
+
+    const auto dataDir = (base / "data").string();
+    const auto publicDir = (base / "public").string();
+    const auto migrationsDir = (base / "migrations").string();
+    const auto scriptsDir = (base / "scripts").string();
+
+    QDir().mkpath(QString::fromStdString(dataDir));
+    QDir().mkpath(QString::fromStdString(publicDir));
+    QDir().mkpath(QString::fromStdString(migrationsDir));
+    QDir().mkpath(QString::fromStdString(scriptsDir));
+
+    if (outDataDir) {
+        *outDataDir = QString::fromStdString(dataDir);
+    }
+
+    ::mb::json config;
+    config["db"] = "sqlite3";
+    config["serve"] = {
+        {"port", port},
+        {"host", "127.0.0.1"},
+        {"pool-size", 6},
+        {"skip-admin-setup", true}
+    };
+    config["data-dir"] = dataDir;
+    config["public-dir"] = publicDir;
+    config["migrations-dir"] = migrationsDir;
+    config["scripts-dir"] = scriptsDir;
+    config["dev"] = devMode;
+    return config;
+}
+
+} // namespace
+
+void MantisBaseHost::applyCombinedModeEnv()
+{
+    qputenv("MB_DISABLE_SCRIPTING", QByteArrayLiteral("true"));
+}
+
+MantisBaseHost::MantisBaseHost(const QString& baseDir, int port, bool devMode)
+    : m_host("127.0.0.1"),
+      m_port(port)
+{
+    applyCombinedModeEnv();
+
+    const auto config = makeCombinedModeConfig(baseDir, port, devMode, &m_dataDir);
+    m_app = ::mb::MantisBase::create(config);
+
     if (m_app) {
         registerDigistoRoutes(*m_app);
     }
@@ -65,10 +113,10 @@ bool MantisBaseHost::waitUntilReady(int timeoutMs, int intervalMs) const
     elapsed.start();
 
     QNetworkAccessManager netman;
-    const QString baseUrl = QString("http://%1:%2").arg(QString::fromStdString(m_host)).arg(m_port);
+    const QString urlBase = baseUrl();
     const QList<QUrl> probeUrls = {
-        QUrl(baseUrl + "/api/v1/health"),
-        QUrl(baseUrl + "/health")
+        QUrl(urlBase + "/api/v1/health"),
+        QUrl(urlBase + "/health")
     };
 
     while (elapsed.elapsed() <= timeoutMs) {
@@ -101,37 +149,14 @@ bool MantisBaseHost::waitUntilReady(int timeoutMs, int intervalMs) const
     return false;
 }
 
-mb::json MantisBaseHost::buildCombinedModeConfig(const QString& baseDir, int port, bool devMode)
+QString MantisBaseHost::dataDir() const
 {
-    namespace fs = std::filesystem;
-    const auto base = fs::path(baseDir.toStdString());
+    return m_dataDir;
+}
 
-    const auto dataDir = (base / "data").string();
-    const auto publicDir = (base / "public").string();
-    const auto migrationsDir = (base / "migrations").string();
-    const auto scriptsDir = (base / "scripts").string();
-
-    QDir().mkpath(QString::fromStdString(dataDir));
-    QDir().mkpath(QString::fromStdString(publicDir));
-    QDir().mkpath(QString::fromStdString(migrationsDir));
-    QDir().mkpath(QString::fromStdString(scriptsDir));
-
-    qputenv("MB_DISABLE_SCRIPTING", QByteArrayLiteral("true"));
-
-    mb::json config;
-    config["db"] = "sqlite3";
-    config["serve"] = {
-        {"port", port},
-        {"host", "127.0.0.1"},
-        {"pool-size", 6},
-        {"skip-admin-setup", true}
-    };
-    config["data-dir"] = dataDir;
-    config["public-dir"] = publicDir;
-    config["migrations-dir"] = migrationsDir;
-    config["scripts-dir"] = scriptsDir;
-    config["dev"] = devMode;
-    return config;
+QString MantisBaseHost::baseUrl() const
+{
+    return QString("http://%1:%2").arg(QString::fromStdString(m_host)).arg(m_port);
 }
 
 } // namespace digisto::mb

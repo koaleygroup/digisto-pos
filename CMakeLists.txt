@@ -62,10 +62,7 @@ target_link_libraries(digisto-pos
     Qt6::WebView
 )
 
-# MantisBase dependency for digisto pos
-set(MantisBase_DIR ${CMAKE_CURRENT_SOURCE_DIR}/3rdParty/mantisbase/cmake)
-find_package(MantisBase REQUIRED)
-
+# Backend shared library (owns MantisBase linkage)
 add_subdirectory(digisto-mb)
 target_link_libraries(digisto-pos PRIVATE digisto-mb)
 

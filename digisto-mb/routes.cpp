@@ -55,17 +55,17 @@ void registerDigistoRoutes(::mb::MantisBase& app)
 {
     auto& router = app.router();
 
-    router.Post("/fn/checkout", [](mb::MbRequest& req, mb::MbResponse& res) {
+    router.Post("/fn/checkout", [](::mb::MbRequest& req, ::mb::MbResponse& res) {
         const auto body = req.jsonBody();
-        const auto auth = req.get<mb::json>("auth", mb::json::object());
+        const auto auth = req.get<::mb::json>("auth", ::mb::json::object());
         const std::string org = authOrg(auth);
         const std::string tellerId = authUserId(auth);
-        const auto products = body.value("products", mb::json::array());
+        const auto products = body.value("products", ::mb::json::array());
         const double totals = body.value("totals", 0.0);
 
-        auto salesData = mb::json{
+        auto salesData = ::mb::json{
             {"totals", totals},
-            {"payments", body.value("payments", mb::json::object())},
+            {"payments", body.value("payments", ::mb::json::object())},
             {"teller", tellerId},
             {"discount", 0},
             {"profit", 0}
@@ -76,7 +76,7 @@ void registerDigistoRoutes(::mb::MantisBase& app)
 
         auto salesRecord = req.mbApp().entity("sales").create(salesData);
 
-        auto salesItemsData = mb::json{
+        auto salesItemsData = ::mb::json{
             {"sales_id", salesRecord["id"]},
             {"products", products}
         };
@@ -102,16 +102,16 @@ void registerDigistoRoutes(::mb::MantisBase& app)
         }
 
         res.sendJSON(200, salesRecord);
-    }, {mb::getAuthToken(), mb::requireEntityAuth("tellers")});
+    }, {::mb::getAuthToken(), ::mb::requireEntityAuth("tellers")});
 
-    router.Post("/fn/create-supply", [](mb::MbRequest& req, mb::MbResponse& res) {
+    router.Post("/fn/create-supply", [](::mb::MbRequest& req, ::mb::MbResponse& res) {
         const auto body = req.jsonBody();
-        const auto auth = req.get<mb::json>("auth", mb::json::object());
+        const auto auth = req.get<::mb::json>("auth", ::mb::json::object());
         const std::string org = authOrg(auth);
         const std::string tellerId = authUserId(auth);
-        const auto products = body.value("products", mb::json::array());
+        const auto products = body.value("products", ::mb::json::array());
 
-        auto supplyData = mb::json{
+        auto supplyData = ::mb::json{
             {"amount", body.value("amount", 0.0)},
             {"products", products},
             {"supplier", body.value("supplier", "")},
@@ -143,10 +143,10 @@ void registerDigistoRoutes(::mb::MantisBase& app)
             {"message", "Supply record created"},
             {"data", supplyRecord}
         });
-    }, {mb::getAuthToken(), mb::requireEntityAuth("tellers")});
+    }, {::mb::getAuthToken(), ::mb::requireEntityAuth("tellers")});
 
-    router.Get("/fn/dashboard/total-sales", [](mb::MbRequest& req, mb::MbResponse& res) {
-        const auto auth = req.get<mb::json>("auth", mb::json::object());
+    router.Get("/fn/dashboard/total-sales", [](::mb::MbRequest& req, ::mb::MbResponse& res) {
+        const auto auth = req.get<::mb::json>("auth", ::mb::json::object());
         const std::string org = authOrg(auth);
         const QString oldStart = QString::fromStdString(req.queryParamValue("old_start")).trimmed();
         const QString newStart = QString::fromStdString(req.queryParamValue("new_start")).trimmed();
@@ -170,10 +170,10 @@ void registerDigistoRoutes(::mb::MantisBase& app)
         }
 
         res.sendJSON(200, {{"value", newValue}, {"old_value", oldValue}});
-    }, {mb::getAuthToken(), mb::requireEntityAuth("tellers")});
+    }, {::mb::getAuthToken(), ::mb::requireEntityAuth("tellers")});
 
-    router.Get("/fn/dashboard/completed-sales", [](mb::MbRequest& req, mb::MbResponse& res) {
-        const auto auth = req.get<mb::json>("auth", mb::json::object());
+    router.Get("/fn/dashboard/completed-sales", [](::mb::MbRequest& req, ::mb::MbResponse& res) {
+        const auto auth = req.get<::mb::json>("auth",::mb::json::object());
         const std::string org = authOrg(auth);
         const QString oldStart = QString::fromStdString(req.queryParamValue("old_start")).trimmed();
         const QString newStart = QString::fromStdString(req.queryParamValue("new_start")).trimmed();
@@ -196,10 +196,10 @@ void registerDigistoRoutes(::mb::MantisBase& app)
         }
 
         res.sendJSON(200, {{"value", newCount}, {"old_value", oldCount}});
-    }, {mb::getAuthToken(), mb::requireEntityAuth("tellers")});
+    }, {::mb::getAuthToken(), ::mb::requireEntityAuth("tellers")});
 
-    router.Get("/fn/dashboard/stock-status", [](mb::MbRequest& req, mb::MbResponse& res) {
-        const auto auth = req.get<mb::json>("auth", mb::json::object());
+    router.Get("/fn/dashboard/stock-status", [](::mb::MbRequest& req, ::mb::MbResponse& res) {
+        const auto auth = req.get<::mb::json>("auth", ::mb::json::object());
         const std::string org = authOrg(auth);
 
         auto rows = req.mbApp().entity("product").list();
@@ -216,10 +216,10 @@ void registerDigistoRoutes(::mb::MantisBase& app)
         }
 
         res.sendJSON(200, {{"total_count", totalCount}, {"zero_count", zeroCount}});
-    }, {mb::getAuthToken(), mb::requireEntityAuth("tellers")});
+    }, {::mb::getAuthToken(), ::mb::requireEntityAuth("tellers")});
 
-    router.Get("/fn/dashboard/low-stock", [](mb::MbRequest& req, mb::MbResponse& res) {
-        const auto auth = req.get<mb::json>("auth", mb::json::object());
+    router.Get("/fn/dashboard/low-stock", [](::mb::MbRequest& req, ::mb::MbResponse& res) {
+        const auto auth = req.get<::mb::json>("auth", ::mb::json::object());
         const std::string org = authOrg(auth);
         const int threshold = QString::fromStdString(req.queryParamValue("threshold")).toInt();
 
@@ -235,7 +235,7 @@ void registerDigistoRoutes(::mb::MantisBase& app)
         }
 
         res.sendJSON(200, {{"value", count}});
-    }, {mb::getAuthToken(), mb::requireEntityAuth("tellers")});
+    }, {::mb::getAuthToken(), ::mb::requireEntityAuth("tellers")});
 }
 
 } // namespace digisto::mb

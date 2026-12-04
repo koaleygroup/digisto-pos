@@ -20,11 +20,10 @@ DsController::DsController(QObject *parent)
     constexpr int localApiPort = 10453;
     const bool devMode = !qEnvironmentVariableIsSet("DIGISTO_MB_DEV")
             || Configurator::getEnvOr("DIGISTO_MB_DEV", "true") == "true";
-    mb::json config = digisto::mb::MantisBaseHost::buildCombinedModeConfig(baseDir, localApiPort, devMode);
-    qDebug() << "MantisBase data dir:" << QString::fromStdString(config["data-dir"].get<std::string>());
 
     // Instantiate backend worker thread from shared digisto-mb library.
-    mbWorker = new digisto::mb::MantisBaseHost(config);
+    mbWorker = new digisto::mb::MantisBaseHost(baseDir, localApiPort, devMode);
+    qDebug() << "MantisBase data dir:" << mbWorker->dataDir();
     connect(mbWorker, &QThread::finished, &QObject::deleteLater);
     mbWorker->start();
 
@@ -35,7 +34,7 @@ DsController::DsController(QObject *parent)
     }
 
     // Base endpoint for API calls
-    setBaseUrl(QString("http://127.0.0.1:%1").arg(localApiPort));
+    setBaseUrl(mbWorker->baseUrl());
 
     qApp->setApplicationVersion(getVersionString());
     qApp->setApplicationDisplayName(QString("%1 v%2").arg("Digisto POS", getVersionString()));
