@@ -7,9 +7,34 @@ PermissionManager::PermissionManager(DsController *dsController, QObject *parent
     : QObject { parent },
     m_dsController(dsController)
 {
-    // Create QVariantMap out of the template json
-    m_permissionTemplate = QJsonDocument().toVariant().toMap();
-        // QJsonDocument::fromJson(file.readAll()).toVariant().toMap();
+    // Built-in role template for combined-mode / no-org builds.
+    // Shape: role -> module -> [actions]
+    const QStringList allActions{QStringLiteral("view"), QStringLiteral("create"),
+                                 QStringLiteral("update"), QStringLiteral("delete"),
+                                 QStringLiteral("write")};
+    const QStringList modules{
+        QStringLiteral("organization"), QStringLiteral("user_accounts"),
+        QStringLiteral("suppliers"), QStringLiteral("supply"),
+        QStringLiteral("inventory"), QStringLiteral("sales")
+    };
+
+    QVariantMap adminModules;
+    for (const auto& module : modules) {
+        adminModules.insert(module, allActions);
+    }
+
+    QVariantMap cashierModules;
+    cashierModules.insert(QStringLiteral("organization"), QStringList{QStringLiteral("view")});
+    cashierModules.insert(QStringLiteral("inventory"), QStringList{QStringLiteral("view")});
+    cashierModules.insert(QStringLiteral("sales"),
+                          QStringList{QStringLiteral("view"), QStringLiteral("create")});
+
+    m_permissionTemplate = {
+        {QStringLiteral("admin"), adminModules},
+        {QStringLiteral("cashier"), cashierModules},
+        {QStringLiteral("manager"), adminModules},
+        {QStringLiteral("stock_manager"), adminModules}
+    };
 
     // Connect permission checks for changing user details
     connect(dsController, &DsController::loggedUserChanged,
@@ -181,9 +206,8 @@ void PermissionManager::checkPermissions()
     setCanUpdateUserAccounts(hasUserAccountsPermission("update"));
     setCanDeleteUserAccounts(hasUserAccountsPermission("delete"));
 
-    // Update user accounts permissions
-    setIsCashier(canViewOrganization() && canViewSales() &&
-                 canCreateSales() && canViewInventory());
+    // Cashier gate no longer requires organization capability in no-org mode.
+    setIsCashier(canViewSales() && canCreateSales() && canViewInventory());
 }
 
 bool PermissionManager::canViewSupply() const

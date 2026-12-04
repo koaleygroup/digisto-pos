@@ -1,5 +1,6 @@
 #include "mantisbasehost.h"
 #include "routes.h"
+#include "schema.h"
 
 // wolfSSL ships legacy compat macros (Md5, Sha, ...) that collide with
 // QCryptographicHash::Md5 / ::Sha512 etc. Disable them before any
@@ -80,6 +81,7 @@ MantisBaseHost::MantisBaseHost(const QString& baseDir, int port, bool devMode)
     m_app = ::mb::MantisBase::create(config);
 
     if (m_app) {
+        ensureDigistoSchema(*m_app);
         registerDigistoRoutes(*m_app);
     }
 }

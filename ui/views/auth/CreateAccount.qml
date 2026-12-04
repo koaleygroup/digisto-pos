@@ -119,7 +119,8 @@ DsPage {
         id: createAccountRequest
         method: "POST"
         baseUrl: dsController.baseUrl
-        path: "/api/v1/auth/tellers/signup"
+        // MantisBase has no /signup route; auth users are created via entity create.
+        path: "/api/v1/entities/tellers"
     }
 
     Requests {
@@ -159,9 +160,9 @@ DsPage {
             return;
         }
 
-        if(password.length < 4) {
+        if(password.length < 8) {
             passwordinput.hasError=true;
-            passwordinput.errorString = qsTr("Password is too short!")
+            passwordinput.errorString = qsTr("Password must be at least 8 characters!")
             return;
         }
 
@@ -171,12 +172,26 @@ DsPage {
             return;
         }
 
+        // First boot / no-org mode: grant admin role so the account is usable immediately.
         var body = {
             email,
             password,
-            passwordConfirm,
             name,
-            permissions: mainApp.globalModels.userPermissonsTemplate,
+            role: "admin",
+            reset_password_on_login: false,
+            permissions: {
+                can_add_stock: true,
+                can_manage_stock: true,
+                can_sell_products: true,
+                can_add_products: true,
+                can_manage_products: true,
+                can_add_suppliers: true,
+                can_manage_suppliers: true,
+                can_manage_sales: true,
+                can_manage_inventory: true,
+                can_manage_org: true,
+                can_manage_users: true
+            },
             mobile: {
                 dial_code: mobileinput.selectedCountry.dial_code,
                 number: `${mobileno}`

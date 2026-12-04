@@ -3,6 +3,8 @@ add_library(digisto-mb SHARED
     mantisbasehost.cpp
     routes.h
     routes.cpp
+    schema.h
+    schema.cpp
 )
 
 target_compile_definitions(digisto-mb PRIVATE NO_OLD_WC_NAMES NO_OLD_MD5_NAME)

@@ -1,0 +1,194 @@
+#include "schema.h"
+
+#include <QDebug>
+
+#include <mantisbase/mantisbase.h>
+#include <mantisbase/core/models/access_rules.h>
+#include <mantisbase/core/models/auth_methods.h>
+#include <mantisbase/core/models/entity_schema.h>
+#include <mantisbase/core/models/entity_schema_field.h>
+
+namespace digisto::mb {
+
+namespace {
+
+::mb::MbAccessRule publicRule()
+{
+    return ::mb::MbAccessRule("public");
+}
+
+::mb::MbAccessRule authTellersRule()
+{
+    return ::mb::MbAccessRule("auth", "", "tellers");
+}
+
+void createIfMissing(::mb::MantisBase& app, ::mb::MbEntitySchema schema)
+{
+    // Prefer registry lookup so views already recorded in mb_tables are skipped.
+    if (app.hasEntity(schema.name()) || ::mb::MbEntitySchema::tableExists(app, schema.name())) {
+        return;
+    }
+
+    if (const auto err = schema.validate()) {
+        qWarning() << "Digisto schema validation failed for"
+                    << QString::fromStdString(schema.name())
+                    << ":" << QString::fromStdString(*err);
+        return;
+    }
+
+    try {
+        ::mb::MbEntitySchema::createTable(schema);
+        qInfo() << "Created Digisto entity:" << QString::fromStdString(schema.name());
+    } catch (const std::exception& e) {
+        qWarning() << "Failed creating Digisto entity"
+                    << QString::fromStdString(schema.name())
+                    << ":" << e.what();
+    }
+}
+
+void ensureTellers(::mb::MantisBase& app)
+{
+    ::mb::MbEntitySchema schema(app, "tellers", "auth");
+    schema.setHasApi(true);
+    schema.setAuthMethods(::mb::MbAuthMethods{}); // password on, verification off
+    schema.setAddRule(publicRule());              // allow sign-up without token
+    schema.setListRule(authTellersRule());
+    schema.setGetRule(authTellersRule());
+    schema.setUpdateRule(authTellersRule());
+    schema.setDeleteRule(authTellersRule());
+
+    // Auth defaults already include: id/created/updated/name/email/password/avatar_url/email_verified.
+    schema.addField(::mb::MbEntitySchemaField("mobile", "json"));
+    schema.addField(::mb::MbEntitySchemaField("permissions", "json"));
+    schema.addField(::mb::MbEntitySchemaField("role", "string"));
+    schema.addField(::mb::MbEntitySchemaField("reset_password_on_login", "bool"));
+    schema.addField(::mb::MbEntitySchemaField("organization", "string"));
+
+    createIfMissing(app, schema);
+}
+
+void ensureProduct(::mb::MantisBase& app)
+{
+    ::mb::MbEntitySchema schema(app, "product", "base");
+    schema.setHasApi(true);
+    schema.setListRule(authTellersRule());
+    schema.setGetRule(authTellersRule());
+    schema.setAddRule(authTellersRule());
+    schema.setUpdateRule(authTellersRule());
+    schema.setDeleteRule(authTellersRule());
+
+    schema.addField(::mb::MbEntitySchemaField("name", "string").setRequired(true));
+    schema.addField(::mb::MbEntitySchemaField("unit", "string"));
+    schema.addField(::mb::MbEntitySchemaField("barcode", "string"));
+    schema.addField(::mb::MbEntitySchemaField("buying_price", "double"));
+    schema.addField(::mb::MbEntitySchemaField("selling_price", "double"));
+    schema.addField(::mb::MbEntitySchemaField("stock", "double"));
+    schema.addField(::mb::MbEntitySchemaField("tags", "json"));
+    schema.addField(::mb::MbEntitySchemaField("organization", "string"));
+    schema.addField(::mb::MbEntitySchemaField("thumbnail", "file"));
+
+    createIfMissing(app, schema);
+}
+
+void ensureSales(::mb::MantisBase& app)
+{
+    ::mb::MbEntitySchema schema(app, "sales", "base");
+    schema.setHasApi(true);
+    schema.setListRule(authTellersRule());
+    schema.setGetRule(authTellersRule());
+    schema.setAddRule(authTellersRule());
+    schema.setUpdateRule(authTellersRule());
+    schema.setDeleteRule(authTellersRule());
+
+    schema.addField(::mb::MbEntitySchemaField("totals", "double"));
+    schema.addField(::mb::MbEntitySchemaField("payments", "json"));
+    schema.addField(::mb::MbEntitySchemaField("teller", "string"));
+    schema.addField(::mb::MbEntitySchemaField("discount", "double"));
+    schema.addField(::mb::MbEntitySchemaField("profit", "double"));
+    schema.addField(::mb::MbEntitySchemaField("organization", "string"));
+
+    createIfMissing(app, schema);
+}
+
+void ensureSaleItems(::mb::MantisBase& app)
+{
+    ::mb::MbEntitySchema schema(app, "sale_items", "base");
+    schema.setHasApi(true);
+    schema.setListRule(authTellersRule());
+    schema.setGetRule(authTellersRule());
+    schema.setAddRule(authTellersRule());
+    schema.setUpdateRule(authTellersRule());
+    schema.setDeleteRule(authTellersRule());
+
+    schema.addField(::mb::MbEntitySchemaField("sales_id", "string").setRequired(true));
+    schema.addField(::mb::MbEntitySchemaField("products", "json"));
+    schema.addField(::mb::MbEntitySchemaField("organization", "string"));
+
+    createIfMissing(app, schema);
+}
+
+void ensureSupply(::mb::MantisBase& app)
+{
+    ::mb::MbEntitySchema schema(app, "supply", "base");
+    schema.setHasApi(true);
+    schema.setListRule(authTellersRule());
+    schema.setGetRule(authTellersRule());
+    schema.setAddRule(authTellersRule());
+    schema.setUpdateRule(authTellersRule());
+    schema.setDeleteRule(authTellersRule());
+
+    schema.addField(::mb::MbEntitySchemaField("amount", "double"));
+    schema.addField(::mb::MbEntitySchemaField("products", "json"));
+    schema.addField(::mb::MbEntitySchemaField("supplier", "string"));
+    schema.addField(::mb::MbEntitySchemaField("teller", "string"));
+    schema.addField(::mb::MbEntitySchemaField("organization", "string"));
+
+    createIfMissing(app, schema);
+}
+
+void ensureSuppliers(::mb::MantisBase& app)
+{
+    ::mb::MbEntitySchema schema(app, "suppliers", "base");
+    schema.setHasApi(true);
+    schema.setListRule(authTellersRule());
+    schema.setGetRule(authTellersRule());
+    schema.setAddRule(authTellersRule());
+    schema.setUpdateRule(authTellersRule());
+    schema.setDeleteRule(authTellersRule());
+
+    schema.addField(::mb::MbEntitySchemaField("name", "string").setRequired(true));
+    schema.addField(::mb::MbEntitySchemaField("email", "string"));
+    schema.addField(::mb::MbEntitySchemaField("mobile", "string"));
+    schema.addField(::mb::MbEntitySchemaField("organization", "string"));
+
+    createIfMissing(app, schema);
+}
+
+void ensureSalesView(::mb::MantisBase& app)
+{
+    // Compatibility view used by existing QML sales/dashboard queries.
+    ::mb::MbEntitySchema schema(app, "sales_view", "view");
+    schema.setHasApi(true);
+    schema.setListRule(authTellersRule());
+    schema.setGetRule(authTellersRule());
+    schema.setViewQuery(
+        "SELECT id, created, updated, totals, payments, teller, discount, profit, organization "
+        "FROM sales");
+
+    createIfMissing(app, schema);
+}
+
+} // namespace
+
+void ensureDigistoSchema(::mb::MantisBase& app)
+{
+    ensureTellers(app);
+    ensureProduct(app);
+    ensureSales(app);
+    ensureSaleItems(app);
+    ensureSupply(app);
+    ensureSuppliers(app);
+    ensureSalesView(app);
+}
+
+} // namespace digisto::mb

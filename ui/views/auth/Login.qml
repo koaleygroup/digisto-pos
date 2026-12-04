@@ -145,10 +145,15 @@ DsPage {
         var res = loginrequest.send();
 
         if(res.status===200) {
-            // Extract response data ...
-            var data = res.data.data
-            var token = data.token
-            var user = data.user
+            // Requests wraps the JSON body under `data`; MantisBase payload is `{token,user}`.
+            var payload = (res.data && res.data.data) ? res.data.data : (res.data || {})
+            var token = payload.token
+            var user = payload.user || {}
+
+            if(!token || !user.id) {
+                messageBox.showMessage(qsTr("Login Failed"), qsTr("Unexpected login response from server."))
+                return
+            }
 
             dsController.token = token;
             dsController.loggedUser = user;
