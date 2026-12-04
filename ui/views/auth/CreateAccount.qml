@@ -119,13 +119,13 @@ DsPage {
         id: createAccountRequest
         method: "POST"
         baseUrl: dsController.baseUrl
-        path: "/api/collections/tellers/records"
+        path: "/api/v1/auth/tellers/signup"
     }
 
     Requests {
         id: emailVerificationRequest
         method: "POST"
-        path: "/api/collections/tellers/request-verification"
+        path: "/api/v1/auth/tellers/verify-email/request"
         baseUrl: dsController.baseUrl
     }
 
@@ -187,7 +187,7 @@ DsPage {
         createAccountRequest.body = body;
         var res = createAccountRequest.send();
 
-        if(res.status===200) {
+        if(res.status >= 200 && res.status < 300) {
             navigationStack.pop()
             toast.info(qsTr("Account created, let's now login."))
         } else {

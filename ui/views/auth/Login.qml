@@ -102,7 +102,7 @@ DsPage {
     Requests {
         id: loginrequest
         baseUrl: dsController.baseUrl
-        path: "/api/v1/auth/users/login"
+        path: "/api/v1/auth/tellers/login"
         method: "POST"
     }
 

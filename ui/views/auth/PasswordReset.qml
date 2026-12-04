@@ -100,7 +100,7 @@ DsPage {
         id: resetpasswordRequest
         baseUrl: dsController.baseUrl
         method: "POST"
-        path: '/api/collections/tellers/request-password-reset'
+        path: "/api/v1/auth/tellers/password-reset/request"
     }
 
     function sendResetLink() {
@@ -116,7 +116,7 @@ DsPage {
         resetpasswordRequest.body = { email }
         const res = resetpasswordRequest.send()
 
-        if(res.status===204) {
+        if(res.status >= 200 && res.status < 300) {
             toast.success(qsTr("Request submitted, check your email."))
             stack.pop()
         } else {

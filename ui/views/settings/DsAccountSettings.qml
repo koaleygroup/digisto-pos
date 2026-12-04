@@ -340,7 +340,7 @@ DsSettingsStackPage {
         baseUrl: dsController.baseUrl
         token: dsController.token
         method: "POST"
-        path: '/api/collections/tellers/request-password-reset'
+        path: "/api/v1/auth/tellers/password-reset/request"
     }
 
     Requests {
@@ -402,7 +402,7 @@ DsSettingsStackPage {
         changepasswordRequest.clear()
         changepasswordRequest.query = query;
         changepasswordRequest.body = body;
-        changepasswordRequest.path = `/api/collections/tellers/records/${dsController.loggedUser.id}`
+        changepasswordRequest.path = `/api/v1/entities/tellers/${dsController.loggedUser.id}`
         var res = changepasswordRequest.send();
 
         // console.log(JSON.stringify(res))

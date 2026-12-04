@@ -144,7 +144,7 @@ DsPage {
         changepasswordRequest.clear()
         changepasswordRequest.query = query;
         changepasswordRequest.body = body;
-        changepasswordRequest.path = `/api/collections/tellers/records/${dsController.loggedUser.id}`
+        changepasswordRequest.path = `/api/v1/entities/tellers/${dsController.loggedUser.id}`
         var res = changepasswordRequest.send();
 
         console.log(JSON.stringify(res))

@@ -1,4 +1,5 @@
 #include "requests.h"
+#include <QRegularExpression>
 
 Requests::Requests(QObject *parent)
     : QObject{parent},
@@ -13,16 +14,41 @@ Requests::Requests(QObject *parent)
     m_running(false)  {}
 
 QUrl Requests::buildUrl(const QString &_path) {
+    QString path = _path;
+    {
+        // PocketBase-era compatibility rewrite into MantisBase-native endpoints.
+        QRegularExpression entityRecordsPattern("^/api/collections/([^/]+)/records(?:/(.+))?$");
+        QRegularExpressionMatch m = entityRecordsPattern.match(path);
+        if (m.hasMatch()) {
+            const QString entity = m.captured(1);
+            const QString recordId = m.captured(2);
+            path = QString("/api/v1/entities/%1").arg(entity);
+            if (!recordId.isEmpty()) {
+                path += QString("/%1").arg(recordId);
+            }
+        } else {
+            QRegularExpression resetPattern("^/api/collections/([^/]+)/request-password-reset$");
+            QRegularExpression verifyPattern("^/api/collections/([^/]+)/request-verification$");
+            QRegularExpressionMatch resetMatch = resetPattern.match(path);
+            QRegularExpressionMatch verifyMatch = verifyPattern.match(path);
+            if (resetMatch.hasMatch()) {
+                path = QString("/api/v1/auth/%1/password-reset/request").arg(resetMatch.captured(1));
+            } else if (verifyMatch.hasMatch()) {
+                path = QString("/api/v1/auth/%1/verify-email/request").arg(verifyMatch.captured(1));
+            }
+        }
+    }
+
     QUrl url(m_baseUrl);
 
     if (!url.path().endsWith("/")) {
         url.setPath(url.path() + "/");
     }
 
-    if(_path.startsWith("/"))
-        url.setPath(url.path() + _path.mid(1));
+    if(path.startsWith("/"))
+        url.setPath(url.path() + path.mid(1));
     else
-        url.setPath(url.path() + _path);
+        url.setPath(url.path() + path);
 
     return url;
 }
