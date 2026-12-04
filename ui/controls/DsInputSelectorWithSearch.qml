@@ -330,11 +330,16 @@ Rectangle {
         var txt = input.text.trim()
         if(txt==="") return
 
+        var filter = txt==='' ? '' : `(${buidQuery(txt)})`
+        if(dsController.workspaceId && dsController.workspaceId !== "") {
+            filter = `organization = '${dsController.workspaceId}'` + (filter==='' ? '' : ` && ${filter}`)
+        }
+
         var query = {
             page: pageNo,
             perPage: itemsPerPage,
             sort: `${ sortAsc ? '+' : '-' }${ sortByKey }`,
-            filter: `organization = '${dsController.workspaceId}'` + (txt==='' ? '' : ` && (${buidQuery(txt)})`)
+            filter
         }
 
         searchRequest.clear()

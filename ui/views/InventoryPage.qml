@@ -323,12 +323,16 @@ DsPage {
         }
 
         var txt = dsSearchInput.text.trim()
+        var filter = (txt==='' ? '' : `(name ~ '${txt}' || unit ~ '${txt}' || barcode ~ '${txt}')`)
+        if(dsController.workspaceId && dsController.workspaceId !== "") {
+            filter = `organization = '${dsController.workspaceId}'` + (filter==='' ? '' : ` && ${filter}`)
+        }
+
         var query = {
             page: pageNo,
             perPage: itemsPerPage,
             sort: `${ sortAsc ? '+' : '-' }${ sortByKey }`,
-            filter: `organization = '${dsController.workspaceId}'` +
-                    (txt==='' ? '' : ` && (name ~ '${txt}' || unit ~ '${txt}' || barcode ~ '${txt}')`)
+            filter
         }
 
         getproductrequest.clear()

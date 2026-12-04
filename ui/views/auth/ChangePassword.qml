@@ -149,7 +149,7 @@ DsPage {
 
         console.log(JSON.stringify(res))
 
-        if(res.status===200) {
+        if(res.status >= 200 && res.status < 300) {
             // Extract data
             var user = res.data            
             var orgDataExists = user.hasOwnProperty('expand') &&
@@ -168,13 +168,6 @@ DsPage {
             if(user.reset_password_on_login) {
                 toast.warning(qsTr("Before you go, you are required to set a new password!"))
                 mandatoryResetPassword()
-            }
-
-            // Check if user is part of an organization,
-            // if not so, go to create organization.
-            else if(!org || !org.id || (org && org.id==='')) {
-                toast.warning(qsTr("We couldn't find any organization for you!"))
-                mandatoryCreateOrGetOrganization()
             }
 
             else {
@@ -204,11 +197,4 @@ DsPage {
                    { stack: navigationStack }, StackView.Immediate)
     }
 
-    function mandatoryCreateOrGetOrganization() {
-        stack.pop()
-        stack.push("qrc:/ui/views/auth/CreateOrJoinOrganization.qml",
-                                       {
-                                           stack: navigationStack
-                                       }, StackView.Immediate)
-    }
 }

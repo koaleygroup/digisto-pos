@@ -120,10 +120,15 @@ Rectangle {
         // Convert to UTC, midnght string
         var startDateUTC = Utils.startDateUTC(date)
 
+        var filter = `created >= '${startDateUTC}'`
+        if(dsController.workspaceId && dsController.workspaceId !== "") {
+            filter = `organization = '${dsController.workspaceId}' && ${filter}`
+        }
+
         var query = {
             perPage: 1000000,
             sort: '+created',
-            filter: `organization = '${dsController.workspaceId}' && created >= '${startDateUTC}'`,
+            filter,
             skipTotal: true,
             fields: 'created,totals'
         }

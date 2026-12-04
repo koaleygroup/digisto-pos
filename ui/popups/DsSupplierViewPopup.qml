@@ -244,12 +244,16 @@ Popup {
             return;
         }
 
+        var filter = (txt==='' ? '' : `(name ~ '${txt}' || mobile ~ '${txt}' || email ~ '${txt}')`)
+        if(dsController.workspaceId && dsController.workspaceId !== "") {
+            filter = `organization='${dsController.workspaceId}'` + (filter==='' ? '' : ` && ${filter}`)
+        }
+
         var query = {
             page: pageNo,
             perPage: itemsPerPage,
             sort: `${ sortAsc ? '+' : '-' }${ sortByKey }`,
-            filter: `organization='${dsController.workspaceId}'` +
-                    (txt==='' ? '' : ` && (name ~ '${txt}' || mobile ~ '${txt}' || email ~ '${txt}')`)
+            filter
         }
 
         // console.log(JSON.stringify(query))

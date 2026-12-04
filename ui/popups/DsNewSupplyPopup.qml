@@ -288,10 +288,9 @@ DsPopup {
             products.push(product)
         }
 
-        var body = {
-            amount,
-            products,
-            organization: dsController.workspaceId
+        var body = { amount, products }
+        if(dsController.workspaceId && dsController.workspaceId !== "") {
+            body.organization = dsController.workspaceId
         }
 
         if(supplierselector.dataModel.count!==0) {
@@ -314,12 +313,16 @@ DsPopup {
     }
 
     function searchItem(input) {
+        var filter = `(barcode ~ '${input}' || name ~ '${input}' || unit ~ '${input}')`
+        if(dsController.workspaceId && dsController.workspaceId !== "") {
+            filter = `organization = '${dsController.workspaceId}' && ${filter}`
+        }
         var query = {
             page: 1,
             perPage: 50,
             skipTotal: true,
             sort: '+name',
-            filter: `organization = '${dsController.workspaceId}' && (barcode ~ '${input}' || name ~ '${input}' || unit ~ '${input}')`
+            filter
         }
 
         getproductrequest.clear()

@@ -325,13 +325,17 @@ DsPage {
         var txt = dsSearchInput.text.trim()
 
         var dateQuery = `created >= '${internal.startDateTimeUTC}' && created <= '${internal.endDateTimeUTC}'`
+        var filter = (txt==='' ? '' : `(total ~ '${txt}' || payments ~ '${txt}' || created ~ '${txt}')`)
+        if(dsController.workspaceId && dsController.workspaceId !== "") {
+            filter = `organization='${dsController.workspaceId}'` + (filter==='' ? '' : ` && ${filter}`)
+        }
+        filter = filter==='' ? dateQuery : `${filter} && ${dateQuery}`
+
         var query = {
             page: pageNo,
             perPage: itemsPerPage,
             sort: `${ sortAsc ? '+' : '-' }${ sortByKey }`,
-            filter: `organization='${dsController.workspaceId}'`
-                    + (txt==='' ? '' : ` && (total ~ '${txt}' || payments ~ '${txt}' || created ~ '${txt}')`)
-                    + ` && ${dateQuery}`
+            filter
         }
 
         getsalesrequest.clear()

@@ -240,12 +240,16 @@ Popup {
     }
 
     function getSupplys(txt='') {
+        var filter = (txt==='' ? '' : `(amount ~ '${txt}' || suppliers ~ '${txt}')`)
+        if(dsController.workspaceId && dsController.workspaceId !== "") {
+            filter = `organization='${dsController.workspaceId}'` + (filter==='' ? '' : ` && ${filter}`)
+        }
+
         var query = {
             page: pageNo,
             perPage: itemsPerPage,
             sort: `${ sortAsc ? '+' : '-' }${ sortByKey }`,
-            filter: `organization='${dsController.workspaceId}'` +
-                    (txt==='' ? '' : ` && (amount ~ '${txt}' || suppliers ~ '${txt}')`),
+            filter,
             expand: "suppliers",
             fields: "*,expand.suppliers.name"
         }
