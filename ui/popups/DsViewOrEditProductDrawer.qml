@@ -417,11 +417,11 @@ DsDrawer {
         var barcode     = barcodeinput.input.text.trim()
         var units       = unitinput.input.text.trim()
         var name        = nameinput.input.text.trim()
-        var bp          = bpinput.input.text.trim()
-        var sp          = spinput.input.text.trim()
-        var stock       = stockinput.input.text.trim()
+        var bp          = Number(bpinput.input.text.trim() || 0)
+        var sp          = Number(spinput.input.text.trim() || 0)
+        var stock       = Number(stockinput.input.text.trim() || 0)
         var thumbnail   = thumbnailinput.filePath.trim()
-        var tags        = categoryinput.dataModel
+        var tags        = normalizeTags(categoryinput.dataModel)
 
         if(units.length===0) {
             toast.warning(qsTr("Product unit is missing! i.e. 1kg, 1pc, 20ml, 1pck, etc"))
@@ -433,9 +433,10 @@ DsDrawer {
             return;
         }
 
-        if(bp==="") bp=0
-        if(sp==="") sp=0
-        if(stock==="") stock=0
+        if(isNaN(bp) || isNaN(sp) || isNaN(stock)) {
+            toast.warning(qsTr("Buying price, selling price and stock must be valid numbers!"))
+            return;
+        }
 
         var body = {
             name,
@@ -444,8 +445,10 @@ DsDrawer {
             buying_price: bp,
             selling_price: sp,
             stock: stock,
-            tags,
-            organization: dsController.workspaceId
+            tags
+        }
+        if (dsController.workspaceId && dsController.workspaceId !== "") {
+            body.organization = dsController.workspaceId
         }
 
         var files = {
@@ -459,7 +462,7 @@ DsDrawer {
         var res = addproductrequest.send();
         // console.log(JSON.stringify(res))
 
-        if(res.status===200) {
+        if(res.status===200 || res.status===201) {
             toast.success(qsTr('Product added to your inventory!'))
 
             // Emit product add success
@@ -511,10 +514,10 @@ DsDrawer {
         var barcode     = barcodeinput.input.text.trim()
         var units       = unitinput.input.text.trim()
         var name        = nameinput.input.text.trim()
-        var bp          = bpinput.input.text.trim()
-        var sp          = spinput.input.text.trim()
+        var bp          = Number(bpinput.input.text.trim() || 0)
+        var sp          = Number(spinput.input.text.trim() || 0)
         var thumbnail   = thumbnailinput.filePath.trim()
-        var tags        = categoryinput.dataModel
+        var tags        = normalizeTags(categoryinput.dataModel)
 
         if(units.length===0) {
             toast.warning(qsTr("Product unit is missing! i.e. 1kg, 1pc, 20ml, 1pck, etc"))
@@ -531,23 +534,27 @@ DsDrawer {
             return;
         }
 
-        if(bp==="") bp=0
-        if(sp==="") sp=0
+        if(isNaN(bp) || isNaN(sp)) {
+            toast.warning(qsTr("Buying price and selling price must be valid numbers!"))
+            return;
+        }
 
         var body = {
             name,
             unit: units,
-            selling_price: sp,
-            organization: dsController.workspaceId
+            selling_price: sp
+        }
+        if (dsController.workspaceId && dsController.workspaceId !== "") {
+            body.organization = dsController.workspaceId
         }
 
         if(dataModel.barcode !== barcode)
             body["barcode"] = barcode
 
-        if(dataModel.buying_price !== bp)
+        if(Number(dataModel.buying_price) !== bp)
             body["buying_price"] = bp
 
-        if(dataModel.tags !== tags)
+        if(JSON.stringify(dataModel.tags || []) !== JSON.stringify(tags))
             body["tags"] = tags
 
         updateproductrequest.clear()
@@ -575,6 +582,25 @@ DsDrawer {
         } else {
             toast.error(qsTr("We encountered an error") + `: ${Utils.error(res)}`)
         }
+    }
+
+    function normalizeTags(rawTags) {
+        var out = []
+        if (!rawTags)
+            return out
+
+        for (var i = 0; i < rawTags.length; i++) {
+            var item = rawTags[i]
+            if (typeof item === "string") {
+                if (item.trim() !== "")
+                    out.push(item.trim())
+            } else if (item && item.data) {
+                var tag = ("" + item.data).trim()
+                if (tag !== "")
+                    out.push(tag)
+            }
+        }
+        return out
     }
 
     function getOnlineUrl(file) {
