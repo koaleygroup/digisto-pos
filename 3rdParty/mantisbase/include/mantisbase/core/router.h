@@ -2,8 +2,8 @@
  * @file router.h
  * @brief HTTP router: route registration, schema cache, CORS, and built-in API endpoints.
  *
- * Bridges MantisBase handler/middleware chains (@ref RouteRegistry) to Drogon's HTTP server.
- * Also owns @ref SSEMgr (SSE + WebSocket realtime) and the entity schema cache used on
+ * Bridges MantisBase handler/middleware chains (@ref MbRouteRegistry) to Drogon's HTTP server.
+ * Also owns @ref MbSSEMgr (SSE + WebSocket realtime) and the entity schema cache used on
  * every CRUD request.
  */
 
@@ -16,6 +16,7 @@
 #include <atomic>
 #include <shared_mutex>
 #include <nlohmann/json.hpp>
+#include <drogon/utils/HttpConstraint.h>
 
 #include "route_registry.h"
 #include "models/entity.h"
@@ -31,15 +32,16 @@ typedef struct duk_hthread duk_context;
 #endif
 
 namespace mb {
-    class SSEMgr;
+    class MbSSEMgr;
 
     /**
      * @brief Central HTTP router and schema cache for a @ref MantisBase instance.
      */
-    class MANTISBASE_API Router: public IMantisBase {
+    class MANTISBASE_API MbRouter : public MbAppMixin {
     public:
-        explicit Router(const MantisBase& app);
-        ~Router();
+        explicit MbRouter(const MantisBase &app);
+
+        ~MbRouter();
 
         /** Initialize Drogon, register routes, and prepare the schema cache. */
         bool init();
@@ -51,25 +53,42 @@ namespace mb {
         void close();
 
         /** @return SSE/WebSocket realtime manager. */
-        SSEMgr& sseMgr() const;
+        MbSSEMgr &sseMgr() const;
 
-        void Get(const std::string &path, const HandlerFn &handler, const Middlewares &middlewares = {});
-        void Post(const std::string &path, const HandlerWithContentReaderFn &handler, const Middlewares &middlewares = {});
-        void Post(const std::string &path, const HandlerFn &handler, const Middlewares &middlewares = {});
-        void Patch(const std::string &path, const HandlerWithContentReaderFn &handler, const Middlewares &middlewares = {});
-        void Patch(const std::string &path, const HandlerFn &handler, const Middlewares &middlewares = {});
-        void Delete(const std::string &path, const HandlerFn &handler, const Middlewares &middlewares = {});
+        void Get(const std::string &path, const MbHandlerFn &handler, const MbMiddlewares &middlewares = {});
+
+        void Post(const std::string &path, const MbHandlerFn &handler, const MbMiddlewares &middlewares = {});
+
+        void Patch(const std::string &path, const MbHandlerFn &handler, const MbMiddlewares &middlewares = {});
+
+        void Put(const std::string &path, const MbHandlerFn &handler, const MbMiddlewares &middlewares = {});
+
+        void Delete(const std::string &path, const MbHandlerFn &handler, const MbMiddlewares &middlewares = {});
+
+        /** Create a redirect path with the given status code for redirect
+         *
+         * @param initialPath Existing path to be redirected elsewhere (/some/old/path)
+         * @param destinationPath Destination path, either relative (/some/path) or absolute URL (http(s)://some.domain/path)
+         * @param redirectStatus The redirect status, by default 302 Found.
+         *        Use 301 for permanent moves, 302/303/307/308 for temporary ones.
+         * @param constraints Array of HTTP methods allowed for this redirect.
+         *        Defaults to `{"GET"}` (GET-only). Pass an empty array to allow all methods.
+         */
+        void redirect(const std::string &initialPath, const std::string &destinationPath, int redirectStatus = 302,
+                      const std::vector<std::string> &constraints = {"GET"}) const;
 
         /** @return Cached entity schema JSON for `table_name`. */
         const json &schemaCache(const std::string &table_name) const;
 
         [[nodiscard]] bool hasSchemaCache(const std::string &table_name) const;
 
-        /** @return Cached @ref Entity built from the schema cache entry. */
-        Entity schemaCacheEntity(const std::string &table_name) const;
+        /** @return Cached @ref MbEntity built from the schema cache entry. */
+        MbEntity schemaCacheEntity(const std::string &table_name) const;
 
         void addSchemaCache(const nlohmann::json &entity_schema) const;
+
         void updateSchemaCache(const std::string &old_entity_name, const json &new_schema) const;
+
         void removeSchemaCache(const std::string &entity_name) const;
 
         /** Like @ref addSchemaCache but assumes the caller already holds the schema mutex. */
@@ -81,56 +100,78 @@ namespace mb {
         [[nodiscard]] bool isRunning() const;
 
         /** Reload allowed CORS origins from settings and MB_CORS_ORIGINS. */
-        void reloadCorsOrigins();
+        void reloadCorsOrigins() const;
 
         /** Add CORS headers when the request Origin is in the allowlist. */
         void applyCorsHeaders(const drogon::HttpRequestPtr &req,
                               const drogon::HttpResponsePtr &resp) const;
 
-        const std::vector<MiddlewareFn> &preRoutingMiddlewares() const { return m_preRoutingMiddlewares; }
+        const std::vector<MbMiddlewareFn> &preRoutingMiddlewares() const { return m_preRoutingMiddlewares; }
 
 #ifdef MB_SCRIPTING_ENABLED
         /** Register a custom route from JavaScript (`app.router().addRoute(...)`). */
         duk_ret_t bindRoute(duk_context *ctx);
+        /** Shorthand for `addRoute("GET", path, handler, ...middlewares)`. */
+        duk_ret_t bindGet(duk_context *ctx);
+        /** Shorthand for `addRoute("POST", path, handler, ...middlewares)`. */
+        duk_ret_t bindPost(duk_context *ctx);
+        /** Shorthand for `addRoute("PATCH", path, handler, ...middlewares)`. */
+        duk_ret_t bindPatch(duk_context *ctx);
+        /** Shorthand for `addRoute("PUT", path, handler, ...middlewares)`. */
+        duk_ret_t bindPut(duk_context *ctx);
+        /** Shorthand for `addRoute("DELETE", path, handler, ...middlewares)`. */
+        duk_ret_t bindDelete(duk_context *ctx);
+
+        /**
+         * Register a path redirect from JavaScript
+         * (`app.router().redirect(from, to[, status[, methods]])`).
+         */
+        duk_ret_t bindRedirect(duk_context *ctx) const;
 
         /** Push a change event to all realtime subscribers. */
         void broadcastChange(const nlohmann::json &change_event) const;
 
         void broadcastChangeJson(const std::string &event_json) const;
 
-        void executeJsRoute(const DukValue &handler,
+        static void executeJsRoute(const DukValue &handler,
                             const std::vector<DukValue> &middlewares,
-                            MantisRequest &req,
-                            MantisResponse &res) const;
+                            MbRequest &req,
+                            MbResponse &res) ;
 #endif
 
     private:
         void registerDrogonHandler(const std::string &method, const std::string &path) const;
-        void registerDrogonHandlerWithReader(const std::string &method, const std::string &path);
 
         static std::string convertPathToDrogon(const std::string &httplib_path);
-        static std::vector<std::string> extractParamNames(const std::string &httplib_path);
 
-        void executeMiddlewareChain(MantisRequest &req, MantisResponse &res, const RouteHandler *route) const;
+        void executeMiddlewareChain(MbRequest &req, MbResponse &res, const MbRouteHandler *route) const;
 
         void generateMiscEndpoints();
+
         void registerEntityRoutes();
+
         void registerSchemaRoutes();
+
         void registerAuthRoutes();
+
         void registerApiKeyRoutes();
+
         void registerOAuthRoutes();
 
         static std::string getMimeType(const std::string &path);
 
-        static std::function<void(const MantisRequest &, MantisResponse &)> handleAdminDashboardRoute();
-        static std::function<void(MantisRequest &, MantisResponse &)> fileServingHandler();
-        static std::function<void(const MantisRequest &, MantisResponse &)> healthCheckHandler();
+        static std::function<void(const MbRequest &, MbResponse &)> handleAdminDashboardRoute();
+
+        static std::function<void(MbRequest &, MbResponse &)> fileServingHandler();
+
+        static std::function<void(const MbRequest &, MbResponse &)> healthCheckHandler();
 
         ///> Sync Advice to return handler that generates unique IDs per request
         const std::function<drogon::HttpResponsePtr(const drogon::HttpRequestPtr &)> reqIdSyncAdvice();
 
         ///> Returns handler logger func for all requests before they are sent
-        std::function<void(const drogon::HttpRequestPtr &req, const drogon::HttpResponsePtr &resp)> loggerPreSendingAdvice() const;
+        std::function<void(const drogon::HttpRequestPtr &req, const drogon::HttpResponsePtr &resp)>
+        loggerPreSendingAdvice() const;
 
         bool isOriginAllowed(const std::string &origin) const;
 
@@ -147,31 +188,60 @@ namespace mb {
         ///> Get default 404 handler
         static drogon::HttpResponsePtr default404Response();
 
-        std::function<void(MantisRequest &, MantisResponse &)> handleAuthVerify();
+        std::function<void(MbRequest &, MbResponse &)> handleAuthVerify();
 
-        std::function<void(MantisRequest &, MantisResponse &)> handleAuthLogin();
-        static std::function<void(MantisRequest &, MantisResponse &)> handleAdminLogin();
-        std::function<void(MantisRequest &, MantisResponse &)> handleAuthRefresh() const;
-        std::function<void(MantisRequest &, MantisResponse &)> handleAuthLogout();
-        std::function<void(MantisRequest &, MantisResponse &)> handleSetupAdmin();
+        std::function<void(MbRequest &, MbResponse &)> handleAuthLogin();
 
-        static std::function<void(const MantisRequest &, MantisResponse &)> handleLogs();
+        std::function<void(MbRequest &, MbResponse &)> handleAuthMethods();
 
-        RouteRegistry m_routeRegistry;
-        std::unique_ptr<SSEMgr> m_sseMgr;
-        std::vector<MiddlewareFn> m_preRoutingMiddlewares;
-        std::vector<HandlerFn> m_postRoutingMiddlewares;
+        std::function<void(MbRequest &, MbResponse &)> handleAuthOtpRequest();
 
-        /// Entity schema cache. Read on every request by the http worker
+        std::function<void(MbRequest &, MbResponse &)> handleAuthOtpLogin();
+
+        std::function<void(MbRequest &, MbResponse &)> handleAuthVerifyEmailRequest();
+
+        std::function<void(MbRequest &, MbResponse &)> handleAuthVerifyEmail();
+
+        std::function<void(MbRequest &, MbResponse &)> handleAuthPasswordResetRequest();
+
+        std::function<void(MbRequest &, MbResponse &)> handleAuthPasswordReset();
+
+        static std::function<void(MbRequest &, MbResponse &)> handleAdminLogin();
+
+        std::function<void(MbRequest &, MbResponse &)> handleAuthRefresh() const;
+
+        std::function<void(MbRequest &, MbResponse &)> handleAuthLogout();
+
+        std::function<void(MbRequest &, MbResponse &)> handleSetupAdmin();
+
+        static std::function<void(const MbRequest &, MbResponse &)> handleLogs();
+
+        using Constraints = std::vector<drogon::internal::HttpConstraint>;
+
+        /**
+         * Validate routing constraints, only allow: Get, Post, Head, Put, Delete, Options, Patch methods
+         * @param constraints A vector of HTTP request methods
+         * @returns vector of HttpConstraint type
+         */
+        static Constraints validateConstraints(const std::vector<std::string> &constraints);;
+
+        MbRouteRegistry m_routeRegistry;
+        std::unique_ptr<MbSSEMgr> m_sseMgr;
+        std::vector<MbMiddlewareFn> m_preRoutingMiddlewares;
+        std::vector<MbHandlerFn> m_postRoutingMiddlewares;
+
+        /// MbEntity schema cache. Read on every request by the http worker
         /// threads and mutated at runtime by the schema CRUD endpoints, so all
         /// access must be synchronized via m_entityMapMutex.
-        mutable std::unordered_map<std::string, Entity> m_entityMap;
+        mutable std::unordered_map<std::string, MbEntity> m_entityMap;
         std::atomic<bool> m_running{false};
         mutable std::shared_mutex m_entityMapMutex;
 
         Snowflake<1534832906275L> m_sfId;
 
-        std::atomic<std::shared_ptr<const std::set<std::string>>> m_corsAllowedOrigins;
+        // Synchronized set
+        mutable std::shared_ptr<const std::set<std::string>> m_corsAllowedOrigins;
+        mutable std::shared_mutex m_corsOriginsMutex;
     };
 } // mb
 

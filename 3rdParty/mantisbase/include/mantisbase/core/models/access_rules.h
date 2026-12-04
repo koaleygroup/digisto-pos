@@ -12,17 +12,17 @@
 #include <mantisbase/core/types.h>
 
 namespace mb {
-    class MantisRequest;
+    class MbRequest;
 
     /** @return `true` when @p auth represents an unauthenticated guest. */
-    MANTISBASE_API [[nodiscard]] bool isGuestAuth(const nlohmann::json &auth);
+    [[nodiscard]] MANTISBASE_API bool isGuestAuth(const nlohmann::json &auth);
     /** @return `true` when @p auth represents an `mb_admins` session. */
-    MANTISBASE_API [[nodiscard]] bool isAdminAuth(const nlohmann::json &auth);
+    [[nodiscard]] MANTISBASE_API bool isAdminAuth(const nlohmann::json &auth);
     /** @return `true` when @p auth represents a regular entity user session. */
-    MANTISBASE_API [[nodiscard]] bool isUserAuth(const nlohmann::json &auth);
+    [[nodiscard]] MANTISBASE_API bool isUserAuth(const nlohmann::json &auth);
 
     /** Outcome of @ref evaluateAccessRule for HTTP, SSE, and WebSocket checks. */
-    enum class AccessEvalResult {
+    enum class MbAccessEvalResult {
         Allow,                  ///< Rule permits access
         DenyUnauthenticated,    ///< Credentials required but missing/invalid
         DenyForbidden,          ///< Authenticated but rule rejected the caller
@@ -30,10 +30,10 @@ namespace mb {
     };
 
     /** Inputs shared by entity list/get/create/update/delete access checks. */
-    struct MANTISBASE_API AccessEvalContext {
+    struct MANTISBASE_API MbAccessEvalContext {
         const nlohmann::json &auth;          ///< Resolved auth block from middleware
         const nlohmann::json &verification;  ///< JWT/API-key verification metadata
-        MantisRequest *req = nullptr;        ///< Optional HTTP request (custom rules)
+        MbRequest *req = nullptr;        ///< Optional HTTP request (custom rules)
     };
 
     /**
@@ -42,16 +42,16 @@ namespace mb {
      * Modes: `public`, `auth` (optional comma-separated `entity` filter), `custom` (expr),
      * or empty string (admin only).
      */
-    class MANTISBASE_API AccessRule {
+    class MANTISBASE_API MbAccessRule {
     public:
         /** Construct a rule from mode, optional custom expression, and optional entity filter. */
-        explicit AccessRule(const std::string &mode = "", const std::string &expr = "",
+        explicit MbAccessRule(const std::string &mode = "", const std::string &expr = "",
                             const std::string &entity = "");
 
         /** Serialize rule to JSON (`mode`, `expr`, `entity`). */
         [[nodiscard]] nlohmann::json toJSON() const;
         /** Parse rule from stored schema JSON. */
-        static AccessRule fromJSON(const nlohmann::json &j);
+        static MbAccessRule fromJSON(const nlohmann::json &j);
 
         /** @return Rule mode: `public`, `auth`, `custom`, or empty (admin-only). */
         [[nodiscard]] std::string mode() const;
@@ -76,19 +76,19 @@ namespace mb {
     };
 
     /** Evaluate @p rule against @p ctx (auth, verification, optional request). */
-    MANTISBASE_API [[nodiscard]] AccessEvalResult evaluateAccessRule(const AccessRule &rule, const AccessEvalContext &ctx);
+    [[nodiscard]] MANTISBASE_API MbAccessEvalResult evaluateAccessRule(const MbAccessRule &rule, const MbAccessEvalContext &ctx);
 
     /** Build expression variables from an HTTP request and auth block (custom rules). */
-    MANTISBASE_API [[nodiscard]] nlohmann::json buildAccessExprVars(const MantisRequest &req, const nlohmann::json &auth);
+    [[nodiscard]] MANTISBASE_API nlohmann::json buildAccessExprVars(const MbRequest &req, const nlohmann::json &auth);
 
     /** Build expression variables for non-HTTP contexts (SSE/WS, tests). */
-    MANTISBASE_API [[nodiscard]] nlohmann::json buildAccessExprVars(const nlohmann::json &auth, const std::string &remote_addr,
+    [[nodiscard]] MANTISBASE_API nlohmann::json buildAccessExprVars(const nlohmann::json &auth, const std::string &remote_addr,
                                                      int remote_port, const std::string &local_addr, int local_port,
                                                      const nlohmann::json &body = nlohmann::json::object());
 
     /** @return `{status, error}` for HTTP error responses. */
-    MANTISBASE_API [[nodiscard]] std::pair<int, std::string> accessEvalHttpError(AccessEvalResult result,
-                                                                  const AccessRule &rule = AccessRule{});
+    [[nodiscard]] MANTISBASE_API std::pair<int, std::string> accessEvalHttpError(MbAccessEvalResult result,
+                                                                  const MbAccessRule &rule = MbAccessRule{});
 } // mb
 
 #endif //MANTISBASE_ACCESS_RULES_H

@@ -1,6 +1,6 @@
 /**
  * @file database.h
- * @brief Database connection, pooling, and system table migration.
+ * @brief MbDatabase connection, pooling, and system table migration.
  *
  * Handles database connections, connection pooling, and provides
  * session management for executing queries. Supports SQLite (default)
@@ -28,7 +28,7 @@ namespace mb {
     using json = nlohmann::json;
 
     /**
-     * @brief Database connection and session management.
+     * @brief MbDatabase connection and session management.
      *
      * Handles database connections, connection pooling, and provides
      * session management for executing queries. Supports SQLite (default)
@@ -36,26 +36,26 @@ namespace mb {
      *
      * @code
      * auto app = MantisBase::create();
-     * Database& db = app->db();
+     * MbDatabase& db = app->db();
      * db.connect("dbname=mantis user=postgres password=pass");
      * auto session = db.session();
      * *session << "SELECT * FROM users", soci::into(rows);
      * @endcode
      */
-    class MANTISBASE_API Database {
+    class MANTISBASE_API MbDatabase {
     public:
         /**
          * @brief Construct database instance bound to an application.
          * @param app The owning application; used for config (pool size, db
          *        type, data dir, dev mode). Stored by reference and must
-         *        outlive this Database.
+         *        outlive this MbDatabase.
          */
-        explicit Database(const MantisBase &app);
+        explicit MbDatabase(const MantisBase &app);
 
         /**
          * @brief Destructor (disconnects from database).
          */
-        ~Database();
+        ~MbDatabase();
 
         /**
          * @brief Connect to database and initialize connection pool.
@@ -105,6 +105,8 @@ namespace mb {
 
 #ifdef MB_SCRIPTING_ENABLED
         duk_ret_t query(duk_context *ctx) const;
+        /** Run SQL on a session already leased by a script, so begin/commit/rollback apply. */
+        duk_ret_t queryOn(duk_context *ctx) const;
 #endif
 
     private:
@@ -115,34 +117,50 @@ namespace mb {
 
         static void seedOAuthPresets(soci::session &sql);
 
+        /**
+         * Add `email_verified` to auth tables created before that column existed.
+         * New auth tables already include the field. Admin accounts are left unchanged.
+         */
+        void migrateAuthEmailVerified(soci::session &sql) const;
+
+#ifdef MB_SCRIPTING_ENABLED
+        duk_ret_t runScriptQuery(duk_context *ctx, const std::shared_ptr<soci::session> &sql, int sql_arg) const;
+#endif
+
         std::string m_connStr;
         std::unique_ptr<soci::connection_pool> m_connPool;
         const MantisBase &mbApp;
     };
 
     /**
-     * @brief Logger implementation for soci, allowing us to override the default logging behaviour
+     * @brief MbLogger implementation for soci, allowing us to override the default logging behaviour
      * with our own custom logger.
      */
-    class MantisLoggerImpl : public soci::logger_impl {
+    class MbLoggerImpl : public soci::logger_impl {
     public:
         /**
          * @brief Called before query is executed by soci, we can log the query here.
          * @param query SQL Query to be executed
          */
         void start_query(std::string const &query) override {
+            last_query_ = query;
             logger_impl::start_query(query);
-            // LogOrigin::dbTrace(fmt::format("$ sql << {}", query));
         }
+
+        std::string get_last_query() const override { return last_query_; }
 
     private:
         /**
          * @brief Obtain a pointer to the logger implementation
-         * @return Logger implementation pointer
+         * @return MbLogger implementation pointer
          */
         logger_impl *do_clone() const override {
-            return new MantisLoggerImpl();
+            auto *copy = new MbLoggerImpl();
+            copy->last_query_ = last_query_;
+            return copy;
         }
+
+        std::string last_query_;
     };
 } // mb
 

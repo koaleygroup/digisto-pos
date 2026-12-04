@@ -6,7 +6,7 @@
  * Discord, Microsoft) are seeded at startup; admins supply `client_id` and
  * `client_secret` before enabling them for an entity.
  *
- * Access from C++ through @ref Auth::oauth() on your owned @ref MantisBase instance.
+ * Access from C++ through @ref MbAuth::oauth() on your owned @ref MantisBase instance.
  *
  * @code
  * auto app = MantisBase::create();
@@ -29,6 +29,9 @@
 #include <nlohmann/json.hpp>
 
 #include "mantisbase/core/types.h"
+#ifdef MB_SCRIPTING_ENABLED
+#include "../scripting/script_json.h"
+#endif
 
 namespace mb {
     using json = nlohmann::json;
@@ -45,9 +48,9 @@ namespace mb {
      * - `POST|GET|PATCH|DELETE /api/v1/sys/oauth/providers` (admin)
      * - `POST|DELETE /api/v1/sys/oauth/entity-config` (admin)
      */
-    class MANTISBASE_API OAuthManager : public IMantisBase {
+    class MANTISBASE_API MbOAuthMgr : public MbAppMixin {
     public:
-        explicit OAuthManager(const MantisBase &app);
+        explicit MbOAuthMgr(const MantisBase &app);
 
         /** Build provider authorize URL and persist PKCE state server-side. */
         [[nodiscard]] json buildAuthorizeUrl(const std::string &entity_name,
@@ -84,6 +87,17 @@ namespace mb {
 
         /** Admin: patch provider settings (client id/secret, endpoints, etc.). */
         [[nodiscard]] json updateProvider(const std::string &provider_id, const json &updates) const;
+
+#ifdef MB_SCRIPTING_ENABLED
+        [[nodiscard]] json addProviderScript(const MbScriptJson &provider_data) const {
+            return addProvider(provider_data.value);
+        }
+
+        [[nodiscard]] json updateProviderScript(const std::string &provider_id,
+                                                const MbScriptJson &updates) const {
+            return updateProvider(provider_id, updates.value);
+        }
+#endif
 
         /** Admin: delete a provider by id. */
         [[nodiscard]] bool removeProvider(const std::string &provider_id) const;

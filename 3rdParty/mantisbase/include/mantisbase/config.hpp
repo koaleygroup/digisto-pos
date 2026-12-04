@@ -5,10 +5,10 @@
 
 #define MB_VERSION_MAJOR 0
 #define MB_VERSION_MINOR 4
-#define MB_VERSION_PATCH 5
-#define MB_VERSION_SUFFIX "-dev+g0d5d9b0"
-#define MB_GIT_COMMIT "0d5d9b0"
-#define MB_VERSION "0.4.5-dev+g0d5d9b0"
+#define MB_VERSION_PATCH 9
+#define MB_VERSION_SUFFIX "-dev+g8f1d2f3"
+#define MB_GIT_COMMIT "8f1d2f3"
+#define MB_VERSION "0.4.9-dev+g8f1d2f3"
 
 namespace mb {
     inline const char* getVersionString() {

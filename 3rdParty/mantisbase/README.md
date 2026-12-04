@@ -1,4 +1,4 @@
-# MantisBase C++ Developer Package (linux, v0.4.5)
+# MantisBase C++ Developer Package (linux, v0.4.9)
 
 Prebuilt MantisBase shared library + headers for Linux.
 Static archives are not shipped in this package.
@@ -11,13 +11,15 @@ Static archives are not shipped in this package.
 ```
 README.md        this file
 VERSION          release tag
+mantisbase.d.ts  TypeScript definitions for server-side JavaScript
+                 (`main.mb.js`): copy next to your scripts for editor
+                 autocompletion — see "JavaScript type hinting" below
 include/         header tree for this OS (mantisbase headers + bundled
                  third-party headers: drogon, trantor, nlohmann/json,
                  jsoncpp, soci, spdlog, fmt, dukglue, duktape, wolfssl, ...)
 libs/
   x86/           prebuilt shared library for x86-64 (libmantisbase.so)
   arm/           prebuilt shared library for aarch64 (libmantisbase.so)
-                 (Windows ships x86 only)
 cmake/
   MantisBaseConfig.cmake         find_package(MantisBase) entry point
   MantisBaseConfigVersion.cmake  version matching
@@ -63,6 +65,16 @@ Add `include/` to the header search path and link the matching shared library pl
 ```bash
 # Example: Linux x86-64, shared
 g++ -std=c++20 main.cpp -I path/to/include -L path/to/libs/x86 -lmantisbase -Wl,-rpath,path/to/libs/x86 -lpq -luuid -ldl -lpthread -lm -o my_app
+```
+
+## JavaScript type hinting
+
+`mantisbase.d.ts` covers the whole server-script API (`app.router()`, `app.db()`,
+middlewares, `utils`, request/response objects, ...). Copy it next to your
+scripts for autocompletion in VS Code, Cursor, and other editors:
+
+```bash
+cp mantisbase.d.ts /path/to/scripts/
 ```
 
 ## Help

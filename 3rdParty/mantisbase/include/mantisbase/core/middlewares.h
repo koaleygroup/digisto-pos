@@ -20,12 +20,12 @@ namespace mb {
      *
      * Parses `Authorization: Bearer <token>` or the `mb_token` HttpOnly cookie.
      * Bearer is preferred when both are present. Tokens starting with `mb_sk_`
-     * are treated as API keys and resolved through @ref ApiKeyManager; JWTs are
+     * are treated as API keys and resolved through @ref MbApiKeyMgr; JWTs are
      * verified on later middleware. Sets `auth` and `verification` request
      * attributes consumed by `requireEntityAuth()` and access-rule checks.
      * @return Middleware function
      */
-    MANTISBASE_API std::function<HandlerResponse(MantisRequest &, MantisResponse &)> getAuthToken();
+    MANTISBASE_API MbMiddlewareFn getAuthToken();
 
     /**
      * @brief Hydrate request context with additional data.
@@ -33,7 +33,7 @@ namespace mb {
      * Populates context store with request metadata and user information.
      * @return Middleware function
      */
-    MANTISBASE_API std::function<HandlerResponse(MantisRequest &, MantisResponse &)> hydrateContextData();
+    MANTISBASE_API MbMiddlewareFn hydrateContextData();
 
     /**
      * @brief Resolve schema from `:schema_name_or_id` path param and validate it exists.
@@ -41,7 +41,7 @@ namespace mb {
      * Returns 404 when the schema id/name is invalid or not found.
      * @return Middleware function
      */
-    MANTISBASE_API std::function<HandlerResponse(MantisRequest &, MantisResponse &)> resolveSchema();
+    MANTISBASE_API MbMiddlewareFn resolveSchema();
 
     /**
      * @brief Resolve auth entity from `:entity_name` path param.
@@ -50,7 +50,7 @@ namespace mb {
      * or has API disabled.
      * @return Middleware function
      */
-    MANTISBASE_API std::function<HandlerResponse(MantisRequest &, MantisResponse &)> resolveAuthEntity();
+    MANTISBASE_API MbMiddlewareFn resolveAuthEntity();
 
     /**
      * @brief Resolve entity from `:entity_name` path param and validate it is API-accessible.
@@ -58,29 +58,29 @@ namespace mb {
      * Returns 404 when the entity does not exist, is a system entity, or has API disabled.
      * @return Middleware function
      */
-    MANTISBASE_API std::function<HandlerResponse(MantisRequest &, MantisResponse &)> resolveEntity();
+    MANTISBASE_API MbMiddlewareFn resolveEntity();
 
     /**
      * @brief Reject POST, PATCH, and DELETE requests against view-type entities.
      * @return Middleware function
      */
-    MANTISBASE_API std::function<HandlerResponse(MantisRequest &, MantisResponse &)> rejectViewMutations();
+    MANTISBASE_API MbMiddlewareFn rejectViewMutations();
 
     /**
      * @brief Check access rules for the entity named in the `:entity_name` path param.
      * @return Middleware function that validates access rules
      */
-    MANTISBASE_API std::function<HandlerResponse(MantisRequest &, MantisResponse &)> hasEntityAccess();
+    MANTISBASE_API MbMiddlewareFn hasEntityAccess();
 
     /**
      * @brief Check if request has access to entity based on access rules.
-     * @param entity_name Entity/table name to check access for
+     * @param entity_name MbEntity/table name to check access for
      * @return Middleware function that validates access rules
      * @code
      * router.Get("/api/v1/posts", handler, {hasAccess("posts")});
      * @endcode
      */
-    MANTISBASE_API std::function<HandlerResponse(MantisRequest &, MantisResponse &)> hasAccess(const std::string &entity_name);
+    MANTISBASE_API MbMiddlewareFn hasAccess(const std::string &entity_name);
 
     /**
      * @brief Require expression evaluation to pass.
@@ -92,7 +92,7 @@ namespace mb {
      * @param expr Expression string to evaluate (`auth.id`, `@auth.id`, `req.body`, etc.)
      * @return Middleware function that evaluates expression
      */
-    MANTISBASE_API std::function<HandlerResponse(MantisRequest &, MantisResponse &)> requireExprEval(const std::string &expr);
+    MANTISBASE_API MbMiddlewareFn requireExprEval(const std::string &expr);
 
     /**
      * @brief Require guest-only access (no authentication).
@@ -100,7 +100,7 @@ namespace mb {
      * Blocks authenticated users, only allows unauthenticated requests.
      * @return Middleware function
      */
-    MANTISBASE_API std::function<HandlerResponse(MantisRequest &, MantisResponse &)> requireGuestOnly();
+    MANTISBASE_API MbMiddlewareFn requireGuestOnly();
 
     /**
      * @brief Require admin authentication.
@@ -108,7 +108,7 @@ namespace mb {
      * Only allows requests from users authenticated as admins.
      * @return Middleware function
      */
-    MANTISBASE_API std::function<HandlerResponse(MantisRequest &, MantisResponse &)> requireAdminAuth();
+    MANTISBASE_API MbMiddlewareFn requireAdminAuth();
 
     /**
      * @brief Block the request when an environment variable matches a truthy state.
@@ -127,7 +127,7 @@ namespace mb {
      * @param block_when_truthy Truthy env value that triggers the 503 block
      * @return Middleware function
      */
-    MANTISBASE_API std::function<HandlerResponse(MantisRequest &, MantisResponse &)> envGateMiddleware(
+    MANTISBASE_API MbMiddlewareFn envGateMiddleware(
         const std::string &env_var, bool block_when_truthy);
 
     /**
@@ -139,7 +139,7 @@ namespace mb {
      * Used for production safety toggles such as `allowRegistration` (when true, blocks admin
      * API signup) and `disableSchemaMutations` (when true, blocks schema POST/PATCH/DELETE).
      */
-    MANTISBASE_API std::function<HandlerResponse(MantisRequest &, MantisResponse &)> settingsFeatureGate(
+    MANTISBASE_API MbMiddlewareFn settingsFeatureGate(
         const std::string &setting_key);
 
     /**
@@ -149,10 +149,10 @@ namespace mb {
      * `auth.entity` matches @p entity_name. Missing/invalid credentials → **401**;
      * authenticated but wrong entity → **403**.
      *
-     * @param entity_name Entity name for entity-based auth
+     * @param entity_name MbEntity name for entity-based auth
      * @return Middleware function that allows admins or entity users
      */
-    MANTISBASE_API std::function<HandlerResponse(MantisRequest &, MantisResponse &)> requireAdminOrEntityAuth(
+    MANTISBASE_API MbMiddlewareFn requireAdminOrEntityAuth(
         const std::string &entity_name);
 
     /**
@@ -161,10 +161,10 @@ namespace mb {
      * Requires a valid JWT or API key for @p entity_name only. Admins from other
      * entities are rejected. Missing/invalid credentials → **401**; wrong entity → **403**.
      *
-     * @param entity_name Entity name to authenticate against
+     * @param entity_name MbEntity name to authenticate against
      * @return Middleware function that validates entity auth
      */
-    MANTISBASE_API std::function<HandlerResponse(MantisRequest &, MantisResponse &)> requireEntityAuth(const std::string &entity_name);
+    MANTISBASE_API MbMiddlewareFn requireEntityAuth(const std::string &entity_name);
 
     /**
      * @brief Rate limiting middleware to prevent abuse.
@@ -194,7 +194,7 @@ namespace mb {
      * router.Post("/api/v1/auth/users/login", loginHandler, {rateLimit(5, 60, false), resolveAuthEntity()});
      * @endcode
      */
-    MANTISBASE_API std::function<HandlerResponse(MantisRequest &, MantisResponse &)> rateLimit(
+    MANTISBASE_API MbMiddlewareFn rateLimit(
         int max_requests,
         int window_seconds,
         bool use_user_id = false

@@ -6,7 +6,7 @@
  * via `Authorization: Bearer mb_sk_...` and are validated by the `getAuthToken()`
  * middleware. Keys are stored hashed; the raw secret is returned only once at creation.
  *
- * Access from C++ through @ref Auth::apiKey() on your owned @ref MantisBase instance.
+ * Access from C++ through @ref MbAuth::apiKey() on your owned @ref MantisBase instance.
  *
  * @code
  * auto app = MantisBase::create();
@@ -28,11 +28,14 @@
 #include <nlohmann/json.hpp>
 
 #include "types.h"
+#ifdef MB_SCRIPTING_ENABLED
+#include "../scripting/script_json.h"
+#endif
 
 namespace mb {
     using json = nlohmann::json;
 
-    /** Raw key material returned once from @ref ApiKeyManager::generateApiKey(). */
+    /** Raw key material returned once from @ref MbApiKeyMgr::generateApiKey(). */
     struct MANTISBASE_API ApiKeyResult {
         std::string id;
         std::string key;
@@ -48,9 +51,9 @@ namespace mb {
      * - `POST|GET /api/v1/sys/api-keys` (admin)
      * - `DELETE /api/v1/sys/api-keys/:id` (admin)
      */
-    class MANTISBASE_API ApiKeyManager: public IMantisBase {
+    class MANTISBASE_API MbApiKeyMgr: public MbAppMixin {
     public:
-        explicit ApiKeyManager(const MantisBase& app);
+        explicit MbApiKeyMgr(const MantisBase& app);
 
         /** Generate a new key id, raw secret (`mb_sk_...`), and SHA-256 hash. */
         static ApiKeyResult generateApiKey();
@@ -84,6 +87,19 @@ namespace mb {
 
         /** Revoke any admin API key by id (any admin may revoke any admin key). */
         [[nodiscard]] bool revokeAdmin(const std::string &key_id) const;
+
+#ifdef MB_SCRIPTING_ENABLED
+        /**
+         * @p permissions is an array, or null for none.
+         * @p expires_at is empty when the key does not expire.
+         * The returned object includes the one-time `key`.
+         */
+        [[nodiscard]] json createJson(const std::string &entity_name, const std::string &user_id,
+                                      const std::string &label, const MbScriptJson &permissions,
+                                      const std::string &expires_at) const;
+        [[nodiscard]] json createAdminJson(const std::string &user_id, const std::string &label,
+                                           const MbScriptJson &permissions, const std::string &expires_at) const;
+#endif
     };
 } // mb
 
