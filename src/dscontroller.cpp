@@ -1,12 +1,9 @@
 #include "dscontroller.h"
 #include <QIcon>
 #include <QStandardPaths>
-#include <filesystem>
 #include "qaesencryption.h"
 #include "globals.h"
 #include "config.hpp"
-
-using fs = std::filesystem::path;
 
 DsController::DsController(QObject *parent)
     : QObject{parent},
@@ -20,38 +17,25 @@ DsController::DsController(QObject *parent)
 {
     const QString baseDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
 
-    // MantisBase imlementation entrypoint
-    mb::json config;
-    config["database"] = Configurator::getEnvOr("DIGISTO_DATABASE", "SQLITE").toStdString();
-
-    if(config["database"] != "SQLITE") {
-        // Get connection string
-        QString conn = Configurator::getEnvOr("DIGISTO_DB_CONNECTION");
-
-        if(conn.isEmpty())
-            throw QString("Missing connection string for database type: %1").arg(config["database"].get<std::string>()).toStdString();
-
-        config["connection"] = conn.toStdString();
-    }
-
-    qDebug() << "Data Dir: " << (fs(baseDir.toStdString()) / "data").string();
-    config["dev"] = true;
-    config["serve"] = {{"port", 10453}, {"host", "127.0.0.1"}};
-    config["dataDir"] = (fs(baseDir.toStdString()) / "data").string();
-    config["publicDir"] = (fs(baseDir.toStdString()) / "public").string();
-    config["scriptsDir"] = (fs(baseDir.toStdString()) / "scripts").string();
-    config["poolSize"] = 6;
+    constexpr int localApiPort = 10453;
+    const bool devMode = !qEnvironmentVariableIsSet("DIGISTO_MB_DEV")
+            || Configurator::getEnvOr("DIGISTO_MB_DEV", "true") == "true";
+    mb::json config = digisto::mb::MantisBaseHost::buildCombinedModeConfig(baseDir, localApiPort, devMode);
+    qDebug() << "MantisBase data dir:" << QString::fromStdString(config["data-dir"].get<std::string>());
 
     // Instantiate backend worker thread from shared digisto-mb library.
     mbWorker = new digisto::mb::MantisBaseHost(config);
     connect(mbWorker, &QThread::finished, &QObject::deleteLater);
     mbWorker->start();
 
-    // Ensure worker thread is running
+    // Ensure worker thread is running and localhost API is ready.
     Q_ASSERT(mbWorker->isRunning());
+    if (!mbWorker->waitUntilReady()) {
+        qWarning() << "MantisBase API readiness probe failed, continuing startup.";
+    }
 
     // Base endpoint for API calls
-    setBaseUrl("http://127.0.0.1:10453");
+    setBaseUrl(QString("http://127.0.0.1:%1").arg(localApiPort));
 
     qApp->setApplicationVersion(getVersionString());
     qApp->setApplicationDisplayName(QString("%1 v%2").arg("Digisto POS", getVersionString()));

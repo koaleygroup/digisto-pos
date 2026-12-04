@@ -12,6 +12,7 @@ find_package(
         Quick
         Widgets
         WebView
+        Network
 )
 
 qt_standard_project_setup()

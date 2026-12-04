@@ -4,6 +4,7 @@
 #include <QObject>
 #include <QThread>
 #include <memory>
+#include <QString>
 
 #include <mantisbase/core/types.h>
 
@@ -20,12 +21,17 @@ public:
 
     void run() override;
     bool isServerRunning() const;
+    bool waitUntilReady(int timeoutMs = 8000, int intervalMs = 150) const;
+
+    static mb::json buildCombinedModeConfig(const QString& baseDir, int port, bool devMode = false);
 
 signals:
     void isServerRunningChanged();
 
 private:
     std::shared_ptr<mb::MantisBase> m_app;
+    std::string m_host;
+    int m_port;
 };
 
 } // namespace digisto::mb
