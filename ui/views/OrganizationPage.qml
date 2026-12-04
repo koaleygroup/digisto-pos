@@ -14,7 +14,6 @@ DsPage {
 
     property ListModel orgTabModel: ListModel{}
 
-    property alias orgpbadminDrawer: orgpbadminDrawer
     property alias orgaccountsDrawer: orgaccountsDrawer
     property alias orgsettingsDrawer: orgsettingsDrawer
 
@@ -79,13 +78,6 @@ DsPage {
                                          label: "Edit Organization",
                                          icon: IconType.adjustmentsCog
                                      })
-
-                    menuModel.append({ type: "spacer" })
-
-                    menuModel.append({
-                                         label: "Pocketbase Admin Panel",
-                                         icon: IconType.shieldLock
-                                     })
                 }
             }
 
@@ -111,20 +103,9 @@ DsPage {
         onReloadOrganization: organizationinfopage.fetchOrganizationDetails()
     }
     DsOrgUserAccountDrawer { id: orgaccountsDrawer }
-    DsOrgPocketbaseAminDrawer { id: orgpbadminDrawer }
 
     function openDrawer(ind) {
         switch(ind) {
-        case 3: {
-            if(!dsPermissionManager.isAdmin) {
-                showPermissionDeniedWarning(toast)
-                return
-            }
-
-            orgpbadminDrawer.open()
-            break;
-        }
-
         case 1: {
             if(!dsPermissionManager.canUpdateOrganization) {
                 showPermissionDeniedWarning(toast)

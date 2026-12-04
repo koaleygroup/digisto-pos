@@ -156,13 +156,8 @@ Item {
                             iconType: IconType.chartBarPopular
                         })
 
-        sideMenu.append({
-                            checkable: true,
-                            label: "organization",
-                            tooltip: "My Organization",
-                            isBusy: false,
-                            iconType: IconType.sitemap
-                        })
+        // Organization tab intentionally hidden for this MantisBase combined-mode
+        // cutover (also avoids QtWebView-dependent PocketBase admin UI).
 
         // sideMenuExtras.append({
         //                           checkable: true,

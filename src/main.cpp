@@ -1,7 +1,6 @@
 #include <QApplication>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
-#include <QtWebView>
 #include <QMessageBox>
 #include <QObject>
 
@@ -14,7 +13,6 @@
 
 int main(int argc, char *argv[])
 {
-    QtWebView::initialize();        // WebEngine init
     QApplication app(argc, argv);   // App init
     qApp->setApplicationName("co.ke.codeart.digisto-pos");
 

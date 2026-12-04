@@ -11,7 +11,6 @@ find_package(
         Core
         Quick
         Widgets
-        WebView
         Network
 )
 
@@ -59,7 +58,6 @@ target_link_libraries(digisto-pos
     Qt6::Core
     Qt6::Quick
     Qt6::Widgets
-    Qt6::WebView
 )
 
 # Backend shared library (owns MantisBase linkage)

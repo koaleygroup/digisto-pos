@@ -100,8 +100,8 @@ Item {
                     }
 
                     case "organization": {
-                        appStackLayout.currentIndex=3;
-                        appStackLayout.organizationLoader.active=true;
+                        // Organization UI is deferred for now.
+                        mainApp.toast.info(qsTr("Organization settings are temporarily unavailable."))
                         break;
                     }
 
