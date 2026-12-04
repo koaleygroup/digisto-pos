@@ -143,10 +143,10 @@ function fetchDashboardLast10Sales(request, model) {
     var query = {
         page: 1,
         perPage: 10,
-        expand: "teller",
-        fields: "*,expand.teller.name",
-        sort: `-created`, // DESC newest -> oldest
-        filter: `organization='${dsController.workspaceId}'`
+        sort: `-created`
+    }
+    if (dsController.workspaceId && dsController.workspaceId !== "") {
+        query.filter = `organization='${dsController.workspaceId}'`
     }
 
     request.clear()
@@ -155,8 +155,7 @@ function fetchDashboardLast10Sales(request, model) {
 
     if(res.status===200) {
         model.clear()
-        var data = res.data.items;
-        var items = []
+        var data = (res.data && res.data.items) ? res.data.items : []
 
         try {
             data.forEach(
@@ -177,7 +176,7 @@ function fetchDashboardLast10Sales(request, model) {
                             }
 
                             obj['payments'] = payments.length>0 ? payments.join(', ') : qsTr('N/A')
-                            obj['teller']   = (p.teller && p.expand) ? p.expand.teller.name : ''
+                            obj['teller']   = (p.teller && p.expand && p.expand.teller) ? p.expand.teller.name : (p.teller || '')
                             obj['totals']   = p.totals ? p.totals : 0
                             obj['items']    = 0
                             model.append(obj)

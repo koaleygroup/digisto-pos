@@ -145,8 +145,8 @@ DsPage {
         var res = loginrequest.send();
 
         if(res.status===200) {
-            // Requests wraps the JSON body under `data`; MantisBase payload is `{token,user}`.
-            var payload = (res.data && res.data.data) ? res.data.data : (res.data || {})
+            // Requests unwraps MantisBase `{status,data,error}` so payload is `{token,user}`.
+            var payload = res.data || {}
             var token = payload.token
             var user = payload.user || {}
 

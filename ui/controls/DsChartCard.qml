@@ -120,17 +120,12 @@ Rectangle {
         // Convert to UTC, midnght string
         var startDateUTC = Utils.startDateUTC(date)
 
-        var filter = `created >= '${startDateUTC}'`
-        if(dsController.workspaceId && dsController.workspaceId !== "") {
-            filter = `organization = '${dsController.workspaceId}' && ${filter}`
-        }
-
+        // MantisBase list filters are equality-only. Fetch a page and filter dates client-side.
         var query = {
-            perPage: 1000000,
-            sort: '+created',
-            filter,
-            skipTotal: true,
-            fields: 'created,totals'
+            perPage: 500
+        }
+        if(dsController.workspaceId && dsController.workspaceId !== "") {
+            query.filter = `organization='${dsController.workspaceId}'`
         }
 
         fetchSalesChartRequest.clear()
@@ -138,8 +133,13 @@ Rectangle {
         var res = fetchSalesChartRequest.send();
 
         if(res.status===200) {
-            var data = res.data;
-            var items = data.items;
+            var data = res.data || {};
+            var items = data.items || [];
+            var startMs = new Date(startDateUTC).getTime()
+            items = items.filter(function(entry) {
+                var created = entry && entry.created ? new Date(entry.created).getTime() : NaN
+                return !isNaN(created) && created >= startMs
+            })
 
             processDataFor('salesChart', items, date, count)
         }

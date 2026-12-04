@@ -1,6 +1,44 @@
 #include "requests.h"
 #include <QRegularExpression>
 
+namespace {
+
+QString toMantisFilterJson(const QString& rawFilter)
+{
+    const QString filter = rawFilter.trimmed();
+    if (filter.isEmpty()) {
+        return {};
+    }
+
+    // Already JSON.
+    if (filter.startsWith('{')) {
+        return filter;
+    }
+
+    // MantisBase list filters are equality-only JSON objects.
+    // Drop PocketBase expression operators that cannot be represented.
+    static const QRegularExpression unsupported(R"([~<>]|!=|>=|<=)");
+    if (unsupported.match(filter).hasMatch()) {
+        return {};
+    }
+
+    QJsonObject equality;
+    static const QRegularExpression eqRe(R"((\w+)\s*=\s*'([^']*)')");
+    auto it = eqRe.globalMatch(filter);
+    while (it.hasNext()) {
+        const auto m = it.next();
+        equality.insert(m.captured(1), m.captured(2));
+    }
+
+    if (equality.isEmpty()) {
+        return {};
+    }
+
+    return QString::fromUtf8(QJsonDocument(equality).toJson(QJsonDocument::Compact));
+}
+
+} // namespace
+
 Requests::Requests(QObject *parent)
     : QObject{parent},
     netman(std::make_unique<QNetworkAccessManager>(this)),
@@ -82,6 +120,23 @@ QVariantMap Requests::send()
 
         foreach( const auto& key, m_query.keys() ) {
             QString value = m_query.value(key).toString();
+
+            // Convert PocketBase-era query params into MantisBase-native ones.
+            if (key == QLatin1String("filter")) {
+                value = toMantisFilterJson(value);
+                if (value.isEmpty()) {
+                    continue;
+                }
+            } else if (key == QLatin1String("perPage") || key == QLatin1String("per_page")) {
+                q1.addQueryItem(QStringLiteral("limit"), value);
+                continue;
+            } else if (key == QLatin1String("page") || key == QLatin1String("skipTotal")
+                       || key == QLatin1String("sort") || key == QLatin1String("expand")
+                       || key == QLatin1String("fields")) {
+                // Not supported by MantisBase list API; ignore for now.
+                continue;
+            }
+
             q1.addQueryItem(key, value);
         }
 
@@ -99,8 +154,10 @@ QVariantMap Requests::send()
         }
     }
 
-    // Add authorization header, assuming by default Bearer tokens
-    request.setRawHeader("Authorization", QString("Bearer %1").arg(m_token).toUtf8());
+    // Add authorization header only when a token is present.
+    if (!m_token.trimmed().isEmpty()) {
+        request.setRawHeader("Authorization", QString("Bearer %1").arg(m_token).toUtf8());
+    }
 
     QNetworkReply* reply;
     QJsonDocument doc = QJsonDocument::fromVariant(m_body);
@@ -232,17 +289,38 @@ QVariantMap Requests::send()
     wait_loop.exec();
 
     int statusCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-    QJsonDocument resJsonDoc = QJsonDocument::fromJson(reply->readAll());
+    const QJsonObject body = QJsonDocument::fromJson(reply->readAll()).object();
 
     QJsonObject responseObject;
-    responseObject.insert("status", statusCode);
-
-    if( reply->error() != QNetworkReply::NoError ) {
-        responseObject.insert("error", reply->errorString());
+    // Unwrap MantisBase envelope `{status,data,error}` so QML can use `res.data.*`.
+    if (body.contains(QLatin1String("data")) && body.contains(QLatin1String("status"))) {
+        statusCode = body.value(QLatin1String("status")).toInt(statusCode);
+        responseObject.insert(QLatin1String("status"), statusCode);
+        responseObject.insert(QLatin1String("data"), body.value(QLatin1String("data")));
+        if (body.contains(QLatin1String("error"))) {
+            responseObject.insert(QLatin1String("error"), body.value(QLatin1String("error")));
+        }
+    } else {
+        responseObject.insert(QLatin1String("status"), statusCode);
+        responseObject.insert(QLatin1String("data"), body);
     }
 
-    // Add any data to response
-    responseObject.insert("data", resJsonDoc.object());
+    if (reply->error() != QNetworkReply::NoError && !responseObject.contains(QLatin1String("error"))) {
+        responseObject.insert(QLatin1String("error"), reply->errorString());
+    }
+
+    // Compatibility aliases for PocketBase-era list metadata expected by QML.
+    if (responseObject.value(QLatin1String("data")).isObject()) {
+        QJsonObject dataObj = responseObject.value(QLatin1String("data")).toObject();
+        if (dataObj.contains(QLatin1String("items")) && !dataObj.contains(QLatin1String("page"))) {
+            const int itemsCount = dataObj.value(QLatin1String("items_count")).toInt(
+                dataObj.value(QLatin1String("items")).toArray().size());
+            dataObj.insert(QLatin1String("page"), 1);
+            dataObj.insert(QLatin1String("totalItems"), itemsCount);
+            dataObj.insert(QLatin1String("totalPages"), 1);
+            responseObject.insert(QLatin1String("data"), dataObj);
+        }
+    }
 
     if( statusCode >= 400 || statusCode < 200 ) {
         auto err = responseObject.toVariantMap();

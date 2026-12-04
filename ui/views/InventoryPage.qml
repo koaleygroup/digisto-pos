@@ -340,11 +340,11 @@ DsPage {
         var res = getproductrequest.send();
 
         if(res.status===200) {
-            var data = res.data;
-            pageNo=data.page
-            totalPages=data.totalPages
-            totalItems=data.totalItems
-            var items = data.items;
+            var data = res.data || {};
+            pageNo = data.page || 1
+            totalPages = data.totalPages || 1
+            totalItems = data.totalItems || ((data.items && data.items.length) ? data.items.length : 0)
+            var items = data.items || [];
 
             datamodel.clear()
 
