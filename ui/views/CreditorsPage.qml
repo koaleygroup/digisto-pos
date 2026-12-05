@@ -69,6 +69,18 @@ DsPage {
 
             DsButton {
                 visible: activeTab === 0
+                enabled: dsPermissionManager.canUpdateCreditors
+                iconType: IconType.receiptRefund
+                text: qsTr("Record Repayment")
+                onClicked: {
+                    repaypopup.creditor = null
+                    repaypopup.lockCreditor = false
+                    repaypopup.open()
+                }
+            }
+
+            DsButton {
+                visible: activeTab === 0
                 enabled: dsPermissionManager.canCreateCreditors
                 iconType: IconType.playlistAdd
                 text: qsTr("New Creditor")
@@ -146,18 +158,37 @@ DsPage {
             onCurrentIndexChanged: {
                 if (currentIndex < 0)
                     return
-                var row = datamodel.get(currentIndex)
-                if (activeTab === 0) {
-                    auditDrawer.creditor = row
-                    auditDrawer.open()
-                } else if (row.creditor_id) {
-                    auditDrawer.creditor = {
-                        id: row.creditor_id,
-                        name: row.creditor_name,
-                        balance: row.balance_after
+                // Payments tab: open audit for that creditor.
+                if (activeTab === 1) {
+                    var row = datamodel.get(currentIndex)
+                    if (row.creditor_id) {
+                        auditDrawer.creditor = {
+                            id: row.creditor_id,
+                            name: row.creditor_name,
+                            balance: row.balance_after
+                        }
+                        auditDrawer.open()
                     }
-                    auditDrawer.open()
                 }
+            }
+
+            onDelegateActionButtonSelected: function(index, data) {
+                if (activeTab !== 0)
+                    return
+                // Snapshot plain object — ListModel rows are not stable across reloads.
+                var creditor = {
+                    id: data.id,
+                    name: data.name,
+                    email: data.email,
+                    mobile: data.mobile,
+                    id_number: data.id_number,
+                    notes: data.notes,
+                    approved: !!data.approved,
+                    balance: Number(data.balance || 0),
+                    organization: data.organization
+                }
+                var pos = table.mapToItem(Overlay.overlay, Math.max(0, table.width - 280), 90)
+                contextMenu.openFor(creditor, index, pos.x, pos.y)
             }
         }
 
@@ -262,12 +293,39 @@ DsPage {
         onClosed: table.currentIndex = -1
         onRequestRepayment: function(c) {
             repaypopup.creditor = c
+            repaypopup.lockCreditor = true
             repaypopup.open()
+        }
+    }
+
+    DsCreditorContextMenu {
+        id: contextMenu
+        parent: Overlay.overlay
+        onViewAudit: function(c) {
+            auditDrawer.creditor = c
+            auditDrawer.open()
+        }
+        onRecordRepayment: function(c) {
+            repaypopup.creditor = c
+            repaypopup.lockCreditor = true
+            repaypopup.open()
+        }
+        onToggleApproved: function(c) {
+            setCreditorApproved(c, !c.approved)
+        }
+        onDeleteCreditor: function(c) {
+            confirmDeleteCreditor(c)
         }
     }
 
     Requests {
         id: listrequest
+        token: dsController.token
+        baseUrl: dsController.baseUrl
+    }
+
+    Requests {
+        id: mutrequest
         token: dsController.token
         baseUrl: dsController.baseUrl
     }
@@ -294,6 +352,122 @@ DsPage {
             getCreditors()
         else
             getCreditPayments()
+    }
+
+    function setCreditorApproved(creditor, approved) {
+        if (!creditor || !creditor.id)
+            return
+        if (!dsPermissionManager.canUpdateCreditors) {
+            showPermissionDeniedWarning(toast)
+            return
+        }
+
+        mutrequest.clear()
+        mutrequest.method = "PATCH"
+        mutrequest.path = `/api/collections/creditors/records/${creditor.id}`
+        mutrequest.body = { approved: !!approved }
+        var res = mutrequest.send()
+        if (res.status === 200) {
+            toast.success(approved
+                          ? qsTr("Creditor approved for credit sales")
+                          : qsTr("Creditor disapproved for credit sales"))
+            reloadCurrent()
+        } else {
+            toast.error(Utils.error(res))
+        }
+    }
+
+    function confirmDeleteCreditor(creditor) {
+        if (!creditor || !creditor.id)
+            return
+        if (Math.abs(Number(creditor.balance || 0)) >= 0.0001) {
+            showMessage(qsTr("Cannot delete"),
+                        qsTr("Only creditors with a zero balance can be deleted."))
+            return
+        }
+        if (!dsPermissionManager.canDeleteCreditors) {
+            showPermissionDeniedWarning(toast)
+            return
+        }
+
+        deleteConfirm.targetCreditor = creditor
+        deleteConfirm.open()
+    }
+
+    function deleteCreditorNow(creditor) {
+        mutrequest.clear()
+        mutrequest.method = "DELETE"
+        mutrequest.path = `/api/collections/creditors/records/${creditor.id}`
+        mutrequest.body = {}
+        var res = mutrequest.send()
+        if (res.status === 200 || res.status === 204) {
+            toast.success(qsTr("Creditor deleted"))
+            reloadCurrent()
+        } else {
+            toast.error(Utils.error(res))
+        }
+    }
+
+    Popup {
+        id: deleteConfirm
+        modal: true
+        width: 420
+        height: col.height + 2 * Theme.baseSpacing
+        x: (mainApp.width - width) / 2
+        y: (mainApp.height - height) / 2
+        property var targetCreditor: null
+
+        background: Rectangle {
+            color: Theme.bodyColor
+            radius: Theme.btnRadius
+        }
+
+        contentItem: Column {
+            id: col
+            width: parent.width - 2 * Theme.baseSpacing
+            spacing: Theme.smSpacing
+            anchors.centerIn: parent
+
+            DsLabel {
+                width: parent.width
+                text: qsTr("Delete Creditor")
+                fontSize: Theme.h1
+                color: Theme.txtHintColor
+            }
+
+            DsLabel {
+                width: parent.width
+                wrapMode: Text.WordWrap
+                text: deleteConfirm.targetCreditor
+                      ? qsTr("Delete \"%1\"? This cannot be undone.")
+                            .arg(deleteConfirm.targetCreditor.name || "")
+                      : ""
+                color: Theme.txtPrimaryColor
+                fontSize: Theme.baseFontSize
+            }
+
+            Row {
+                spacing: Theme.smSpacing
+                anchors.right: parent.right
+
+                DsButton {
+                    text: qsTr("Cancel")
+                    bgColor: Theme.baseAlt1Color
+                    onClicked: deleteConfirm.close()
+                }
+
+                DsButton {
+                    text: qsTr("Delete")
+                    textColor: Theme.dangerColor
+                    bgColor: Theme.dangerAltColor
+                    onClicked: {
+                        var c = deleteConfirm.targetCreditor
+                        deleteConfirm.close()
+                        deleteCreditorNow(c)
+                    }
+                }
+            }
+        }
     }
 
     function getCreditors() {

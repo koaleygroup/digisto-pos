@@ -4,6 +4,8 @@
 #include <QString>
 
 #include <algorithm>
+#include <map>
+#include <string>
 
 #include <mantisbase/mantisbase.h>
 #include <mantisbase/core/http.h>
@@ -174,6 +176,61 @@ void registerDigistoRoutes(::mb::MantisBase& app)
         res.sendJSON(200, salesRecord);
     }, {::mb::requireEntityAuth("tellers")});
 
+    // Open credit sales for a creditor (sale_credit rows with remaining > 0).
+    router.Get("/fn/credit-open-sales", [](::mb::MbRequest& req, ::mb::MbResponse& res) {
+        const auto auth = req.get<::mb::json>("auth", ::mb::json::object());
+        const std::string org = authOrg(auth);
+        const std::string creditorId = req.queryParamValue("creditor_id");
+        if (creditorId.empty()) {
+            res.sendJSON(400, {{"message", "creditor_id is required"}});
+            return;
+        }
+
+        auto rows = req.mbApp().entity("credit_payments").list();
+        std::map<std::string, double> repaidBySale;
+        ::mb::json saleCredits = ::mb::json::array();
+
+        for (const auto& row : rows) {
+            if (row.value("creditor_id", "") != creditorId) {
+                continue;
+            }
+            if (!org.empty() && row.value("organization", "") != org) {
+                continue;
+            }
+
+            const std::string entryType = row.value("entry_type", "");
+            const std::string salesId = row.value("sales_id", "");
+            const double amount = row.value("amount", 0.0);
+
+            if (entryType == "repayment" && !salesId.empty()) {
+                repaidBySale[salesId] += amount;
+            } else if (entryType == "sale_credit" && !salesId.empty()) {
+                saleCredits.push_back(row);
+            }
+        }
+
+        ::mb::json items = ::mb::json::array();
+        for (auto sale : saleCredits) {
+            const std::string salesId = sale.value("sales_id", "");
+            const double original = sale.value("amount", 0.0);
+            const double repaid = repaidBySale.count(salesId) ? repaidBySale[salesId] : 0.0;
+            const double remaining = original - repaid;
+            if (remaining <= 0.0001) {
+                continue;
+            }
+            sale["original_amount"] = original;
+            sale["repaid_amount"] = repaid;
+            sale["remaining_amount"] = remaining;
+            items.push_back(sale);
+        }
+
+        std::sort(items.begin(), items.end(), [](const ::mb::json& a, const ::mb::json& b) {
+            return a.value("created", "") > b.value("created", "");
+        });
+
+        res.sendJSON(200, {{"items", items}});
+    }, {::mb::requireEntityAuth("tellers")});
+
     // Record a repayment against a creditor's outstanding balance.
     router.Post("/fn/credit-repay", [](::mb::MbRequest& req, ::mb::MbResponse& res) {
         const auto body = req.jsonBody();
@@ -181,6 +238,7 @@ void registerDigistoRoutes(::mb::MantisBase& app)
         const std::string org = authOrg(auth);
         const std::string tellerId = authUserId(auth);
         const std::string creditorId = body.value("creditor_id", "");
+        const std::string salesId = body.value("sales_id", "");
         const double amount = body.value("amount", 0.0);
         const std::string paymentMethod = body.value("payment_method", "cash");
         const std::string notes = body.value("notes", "");
@@ -202,11 +260,43 @@ void registerDigistoRoutes(::mb::MantisBase& app)
             return;
         }
 
+        // When a sale is attached, repayment cannot exceed that sale's remaining credit.
+        if (!salesId.empty()) {
+            double original = 0.0;
+            double repaid = 0.0;
+            auto rows = req.mbApp().entity("credit_payments").list();
+            bool foundSale = false;
+            for (const auto& row : rows) {
+                if (row.value("creditor_id", "") != creditorId) {
+                    continue;
+                }
+                if (row.value("sales_id", "") != salesId) {
+                    continue;
+                }
+                const std::string entryType = row.value("entry_type", "");
+                if (entryType == "sale_credit") {
+                    foundSale = true;
+                    original += row.value("amount", 0.0);
+                } else if (entryType == "repayment") {
+                    repaid += row.value("amount", 0.0);
+                }
+            }
+            if (!foundSale) {
+                res.sendJSON(400, {{"message", "Selected sale is not a credit sale for this creditor"}});
+                return;
+            }
+            const double remaining = original - repaid;
+            if (amount > remaining + 0.0001) {
+                res.sendJSON(400, {{"message", "Repayment exceeds remaining amount on the selected sale"}});
+                return;
+            }
+        }
+
         const double balanceAfter = previousBalance - amount;
         auto ledger = ::mb::json{
             {"creditor_id", creditorId},
             {"creditor_name", creditor.value().value("name", "")},
-            {"sales_id", ""},
+            {"sales_id", salesId},
             {"entry_type", "repayment"},
             {"amount", amount},
             {"payment_method", paymentMethod},
@@ -219,7 +309,7 @@ void registerDigistoRoutes(::mb::MantisBase& app)
         }
 
         const auto paymentRecord = req.mbApp().entity("credit_payments").create(ledger);
-        req.mbApp().entity("creditors").update(creditorId, {{"balance", balanceAfter}});
+        (void)req.mbApp().entity("creditors").update(creditorId, {{"balance", balanceAfter}});
 
         res.sendJSON(200, {
             {"message", "Repayment recorded"},

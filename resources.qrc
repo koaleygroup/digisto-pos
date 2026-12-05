@@ -27,6 +27,7 @@
         <file>ui/popups/DsNewCreditorPopup.qml</file>
         <file>ui/popups/DsCreditRepayPopup.qml</file>
         <file>ui/popups/DsCreditorAuditDrawer.qml</file>
+        <file>ui/popups/DsCreditorContextMenu.qml</file>
         <file>ui/controls/DsSearchInput.qml</file>
         <file>ui/controls/DsCheckBox.qml</file>
         <file>ui/controls/DsSideBar.qml</file>
