@@ -7,7 +7,6 @@ import "../controls"
 Popup {
     id: root
     width: 260
-    height: col.implicitHeight + 2 * Theme.btnRadius
     padding: Theme.btnRadius
     modal: false
     focus: true
@@ -29,9 +28,8 @@ Popup {
     }
 
     contentItem: Column {
-        id: col
-        width: root.width - 2 * Theme.btnRadius
         spacing: Theme.btnRadius
+        width: root.availableWidth
 
         DsLabel {
             width: parent.width
@@ -136,7 +134,7 @@ Popup {
         creditor = creditorData
         rowIndex = index
         x = Math.min(globalX, mainApp.width - width - Theme.baseSpacing)
-        y = Math.min(globalY, mainApp.height - implicitHeight - Theme.baseSpacing)
+        y = Math.min(globalY, mainApp.height - height - Theme.baseSpacing)
         open()
     }
 }

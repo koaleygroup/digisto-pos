@@ -69,7 +69,17 @@ ComboBox {
         leftPadding: Theme.xsSpacing
         rightPadding: control.indicator.width + control.spacing
 
-        text: formattingFunc ? formattingFunc(model[control.currentIndex]) : control.displayText
+        text: {
+            if (!control.formattingFunc)
+                return control.displayText
+
+            var row = control.model[control.currentIndex]
+            // Object models: pass the textRole string (or whole row) so callers
+            // never assign a QVariantMap into this Label.text.
+            if (control.textRole && row && typeof row === "object")
+                return control.formattingFunc(row[control.textRole])
+            return control.formattingFunc(row)
+        }
         fontSize: Theme.smFontSize
         color: Theme.txtPrimaryColor
         verticalAlignment: Text.AlignVCenter

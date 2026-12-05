@@ -123,7 +123,13 @@ Popup {
                     enabled: root.openSales.length > 0
                     model: root.openSales
                     textRole: "label"
-                    formattingFunc: (v) => v ? v : qsTr("No open credit sales")
+                    formattingFunc: function(v) {
+                        if (!v)
+                            return qsTr("No open credit sales")
+                        if (typeof v === "object")
+                            return v.label || qsTr("Credit sale")
+                        return String(v)
+                    }
                     onCurrentIndexChanged: {
                         root.selectedSaleIndex = currentIndex
                         if (currentIndex >= 0 && root.openSales[currentIndex]) {
@@ -168,7 +174,13 @@ Popup {
                     { id: "cheque", label: qsTr("Cheque") },
                     { id: "other", label: qsTr("Other") }
                 ]
-                formattingFunc: (v) => v ? v : "--"
+                formattingFunc: function(v) {
+                    if (!v)
+                        return "--"
+                    if (typeof v === "object")
+                        return v.label || "--"
+                    return String(v)
+                }
             }
 
             DsInputWithLabel {

@@ -412,7 +412,7 @@ DsPage {
         id: deleteConfirm
         modal: true
         width: 420
-        height: col.height + 2 * Theme.baseSpacing
+        padding: Theme.baseSpacing
         x: (mainApp.width - width) / 2
         y: (mainApp.height - height) / 2
         property var targetCreditor: null
@@ -423,10 +423,8 @@ DsPage {
         }
 
         contentItem: Column {
-            id: col
-            width: parent.width - 2 * Theme.baseSpacing
             spacing: Theme.smSpacing
-            anchors.centerIn: parent
+            width: deleteConfirm.availableWidth
 
             DsLabel {
                 width: parent.width
