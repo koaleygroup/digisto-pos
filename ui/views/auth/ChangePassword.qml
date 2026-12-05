@@ -137,45 +137,30 @@ DsPage {
             reset_password_on_login:    false,
         }
 
-        var query = {
-            expand: "organization"
-        }
-
         changepasswordRequest.clear()
-        changepasswordRequest.query = query;
         changepasswordRequest.body = body;
         changepasswordRequest.path = `/api/v1/entities/tellers/${dsController.loggedUser.id}`
         var res = changepasswordRequest.send();
 
-        console.log(JSON.stringify(res))
-
         if(res.status >= 200 && res.status < 300) {
-            // Extract data
-            var user = res.data            
-            var orgDataExists = user.hasOwnProperty('expand') &&
-                    user.expand.hasOwnProperty('organization')
-            var org = (user.organization==='' || !orgDataExists) ?
-                        null : user.expand.organization
+            // Prefer returned user record; fall back to local user with flag cleared.
+            var user = res.data || dsController.loggedUser
+            if (user)
+                user.reset_password_on_login = false
 
-            // Set new values to settings
             dsController.loggedUser = user;
-            dsController.organization = org ? org : {};
-            dsController.workspaceId = org ? org.id : '';
+            // Organization onboarding disabled in combined mode.
+            if (!dsController.organization)
+                dsController.organization = {};
 
             clearInputs()
 
-            // Check if user should reset password first ...
             if(user.reset_password_on_login) {
                 toast.warning(qsTr("Before you go, you are required to set a new password!"))
                 mandatoryResetPassword()
-            }
-
-            else {
-                // All checks fine, lets then check if we can log in finally!
+            } else {
                 dsController.isLoggedIn = Djs.checkIfLoggedIn()
-
-                // Show toast message
-                toast.success(qsTr("Login Success!"))
+                toast.success(qsTr("Password updated!"))
             }
         } else {
             // console.log(JSON.stringify(res))

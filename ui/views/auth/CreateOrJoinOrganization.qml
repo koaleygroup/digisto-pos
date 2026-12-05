@@ -8,6 +8,8 @@ import "../../controls"
 import "../../popups"
 import "../../js/main.js" as Djs
 
+// Deferred for MantisBase combined-mode cutover: organization onboarding is
+// disabled. This screen is kept for a later phase and is not linked from Login.
 DsPage {
     id: root
     title: qsTr("Sign Up Page")

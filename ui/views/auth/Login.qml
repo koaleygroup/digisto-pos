@@ -166,20 +166,9 @@ DsPage {
             if(user.reset_password_on_login) {
                 toast.success(qsTr("Before you go, you are required to set a new password!"))
                 mandatoryResetPassword()
-            }
-
-            // Check if user is part of an organization,
-            // if not so, go to create organization.
-            // else if(!org || !org.id || (org && org.id==='')) {
-                // toast.success(qsTr("We couldn't find any organization for you!"))
-                // mandatoryCreateOrGetOrganization()
-            // }
-
-            else {
-                // All checks fine, lets then check if we can log in finally!
+            } else {
+                // Organization onboarding is disabled in combined mode.
                 dsController.isLoggedIn = Djs.checkIfLoggedIn()
-
-                // Show toast message
                 toast.success(qsTr("Login Success!"))
             }
         } else {
@@ -198,32 +187,4 @@ DsPage {
         stack.push("qrc:/ui/views/auth/ChangePassword.qml",
                    { stack: navigationStack }, StackView.Immediate)
     }
-
-    function mandatoryCreateOrGetOrganization() {
-        stack.pop()
-        stack.push("qrc:/ui/views/auth/CreateOrJoinOrganization.qml",
-                   {
-                       stack: navigationStack
-                   }, StackView.Immediate)
-    }
-
-    // TODO REMOVE
-    // Timer {
-    //     id: prefillTimer
-    //     interval: 500
-    //     repeat: false
-    //     triggeredOnStart: true
-    //     onTriggered: {
-    //         if(running) {
-    //             emailinput.text = 'allan@digisto.app'
-    //             passwordinput.text = '123123123'
-    //         } else {
-    //             signIn()
-    //         }
-    //     }
-    // }
-
-    // Component.onCompleted: {
-    //     prefillTimer.restart()
-    // }
 }
