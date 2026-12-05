@@ -198,16 +198,18 @@ Item {
 
         if (manager) {
             appendMenu(sideMenu, "sales", qsTr("Books"), IconType.chartBarPopular)
-            if (showPeople)
-                appendMenu(sideMenu, "creditors", qsTr("People"), IconType.userDollar)
             appendMenu(sideMenu, "staff", qsTr("Staff"), IconType.users)
-            appendMenu(sideMenuExtras, "settings", qsTr("Admin"), IconType.settings)
+
+            if (showPeople)
+                appendMenu(sideMenu, "creditors", qsTr("Clients"), IconType.userDollar)
+
+            appendMenu(sideMenuExtras, "settings", qsTr("Settings"), IconType.settings)
         }
 
         sideMenuExtras.append({
             checkable: false,
             label: "profile",
-            tooltip: qsTr("User Profile"),
+            tooltip: qsTr("Profile"),
             isBusy: false,
             iconType: IconType.userScreen
         })

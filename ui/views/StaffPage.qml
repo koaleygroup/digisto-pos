@@ -147,8 +147,8 @@ DsPage {
 
             onDelegateActionButtonSelected: function(index, data) {
                 var person = root.snapshot(data)
-                var pos = table.mapToItem(Overlay.overlay, Math.max(0, table.width - 280), 90)
-                contextMenu.openFor(person, pos.x, pos.y)
+                var pos = table.mapToItem(Overlay.overlay, Math.max(0, table.width - contextMenu.width), 90)
+                contextMenu.openFor(person, pos.x - contextMenu.width * 0.9, pos.y)
             }
         }
     }
