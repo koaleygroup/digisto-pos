@@ -64,7 +64,25 @@ bool roleAllowed(const ::mb::json& auth, const std::vector<std::string>& roles)
 bool allowRoles(::mb::MbRequest& req, ::mb::MbResponse& res, const std::vector<std::string>& roles)
 {
     const auto auth = req.get<::mb::json>("auth", ::mb::json::object());
-    if (roleAllowed(auth, roles)) {
+    std::string role = authRole(auth);
+    bool active = true;
+    try {
+        const auto user = req.mbApp().entity("tellers").read(authUserId(auth));
+        if (user.has_value()) {
+            if (role.empty()) {
+                role = jsonString(*user, "role");
+            }
+            if (user->contains("active") && (*user)["active"].is_boolean()) {
+                active = (*user)["active"].get<bool>();
+            }
+        }
+    } catch (const std::exception&) {
+    }
+    if (!active) {
+        res.sendJSON(403, {{"message", "This account is on hold. Contact an admin."}});
+        return false;
+    }
+    if (std::find(roles.begin(), roles.end(), role) != roles.end()) {
         return true;
     }
     res.sendJSON(403, {{"message", "You do not have access to this feature"}});

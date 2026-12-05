@@ -245,42 +245,42 @@ private:
     DsController *m_dsController;
     QVariantMap m_permissionTemplate;
 
-    bool m_canViewInventory;
-    bool m_canCreateInventory;
-    bool m_canUpdateInventory;
-    bool m_canDeleteInventory;
+    bool m_canViewInventory = false;
+    bool m_canCreateInventory = false;
+    bool m_canUpdateInventory = false;
+    bool m_canDeleteInventory = false;
 
-    bool m_canViewSupply;
-    bool m_canCreateSupply;
-    bool m_canUpdateSupply;
-    bool m_canDeleteSupply;
+    bool m_canViewSupply = false;
+    bool m_canCreateSupply = false;
+    bool m_canUpdateSupply = false;
+    bool m_canDeleteSupply = false;
 
-    bool m_canViewSuppliers;
-    bool m_canCreateSuppliers;
-    bool m_canUpdateSuppliers;
-    bool m_canDeleteSuppliers;
+    bool m_canViewSuppliers = false;
+    bool m_canCreateSuppliers = false;
+    bool m_canUpdateSuppliers = false;
+    bool m_canDeleteSuppliers = false;
 
-    bool m_canViewCreditors;
-    bool m_canCreateCreditors;
-    bool m_canUpdateCreditors;
-    bool m_canDeleteCreditors;
+    bool m_canViewCreditors = false;
+    bool m_canCreateCreditors = false;
+    bool m_canUpdateCreditors = false;
+    bool m_canDeleteCreditors = false;
 
-    bool m_canViewSales;
-    bool m_canCreateSales;
-    bool m_canUpdateSales;
-    bool m_canDeleteSales;
+    bool m_canViewSales = false;
+    bool m_canCreateSales = false;
+    bool m_canUpdateSales = false;
+    bool m_canDeleteSales = false;
 
-    bool m_canViewOrganization;
-    bool m_canCreateOrganization;
-    bool m_canUpdateOrganization;
-    bool m_canDeleteOrganization;
+    bool m_canViewOrganization = false;
+    bool m_canCreateOrganization = false;
+    bool m_canUpdateOrganization = false;
+    bool m_canDeleteOrganization = false;
 
-    bool m_canViewUserAccounts;
-    bool m_canCreateUserAccounts;
-    bool m_canUpdateUserAccounts;
-    bool m_canDeleteUserAccounts;
-    bool m_isAdmin;
-    bool m_isCashier;
+    bool m_canViewUserAccounts = false;
+    bool m_canCreateUserAccounts = false;
+    bool m_canUpdateUserAccounts = false;
+    bool m_canDeleteUserAccounts = false;
+    bool m_isAdmin = false;
+    bool m_isCashier = false;
 };
 
 #endif // PERMISSIONMANAGER_H

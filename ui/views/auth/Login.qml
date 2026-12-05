@@ -67,24 +67,28 @@ DsPage {
                         onClicked: loginPage.mode = "continue"
                     }
 
-                    DsLabel {
+                    Item {
                         visible: !!loginPage.remembered.email
                         width: parent.width
-                        horizontalAlignment: Text.AlignHCenter
-                        color: Theme.txtHintColor
-                        fontSize: Theme.smFontSize
-                        text: loginPage.remembered.email || ""
+                        height: Theme.lgBtnHeight
+
+                        DsLabel {
+                            anchors.centerIn: parent
+                            color: Theme.txtHintColor
+                            fontSize: Theme.smFontSize
+                            text: qsTr("-- OR --")
+                        }
                     }
 
                     DsButton {
                         width: parent.width
-                        text: qsTr("Sign in as staff")
+                        text: qsTr("Sign in as Staff")
                         onClicked: loginPage.openIdentity("staff")
                     }
 
                     DsButton {
                         width: parent.width
-                        text: qsTr("Sign in as admin")
+                        text: qsTr("Sign in as Admin")
                         onClicked: loginPage.openIdentity("admin")
                     }
                 }
@@ -127,8 +131,8 @@ DsPage {
                         width: parent.width
                         mandatory: true
                         isPasswordInput: true
-                        label: qsTr("Password")
-                        input.placeholderText: qsTr("********")
+                        label: qsTr("PIN or password")
+                        input.placeholderText: qsTr("PIN or password")
                         errorString: qsTr("Empty or short password")
                     }
                 }
@@ -198,6 +202,13 @@ DsPage {
         id: loginrequest
         baseUrl: dsController.baseUrl
         path: "/api/v1/auth/tellers/login"
+        method: "POST"
+    }
+
+    Requests {
+        id: pinRequest
+        baseUrl: dsController.baseUrl
+        path: "/fn/pin-login"
         method: "POST"
     }
 
@@ -315,20 +326,44 @@ DsPage {
             return
         }
 
-        if (password.trim().length < 8) {
+        if (password.length < 4) {
             passwordinput.hasError = true
-            passwordinput.errorString = qsTr("Password is too short!")
+            passwordinput.errorString = qsTr("Enter a PIN or password")
             return
         }
 
         loginrequest.clear()
         loginrequest.body = { identity: identity, password: password }
         var res = loginrequest.send()
+        if (res.status === 200) {
+            finishSignIn(res.data || {})
+            return
+        }
 
-        if (res.status === 200)
-            acceptSession(res.data || {})
-        else
-            messageBox.showMessage(qsTr("Login Failed"), Utils.error(res))
+        if (password.length <= 8) {
+            pinRequest.clear()
+            pinRequest.body = { identity: identity, secret: password }
+            var pinRes = pinRequest.send()
+            if (pinRes.status === 200) {
+                finishSignIn(pinRes.data || {})
+                return
+            }
+            if (pinRes.status === 403) {
+                messageBox.showMessage(qsTr("Login Failed"), Utils.error(pinRes))
+                return
+            }
+        }
+
+        messageBox.showMessage(qsTr("Login Failed"), Utils.error(res))
+    }
+
+    function finishSignIn(payload) {
+        var user = payload.user || {}
+        if (user.active === false || user.active === 0) {
+            messageBox.showMessage(qsTr("Login Failed"), qsTr("This account is on hold. Contact an admin."))
+            return
+        }
+        acceptSession(payload)
     }
 
     function clearInputs() {

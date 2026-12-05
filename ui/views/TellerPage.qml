@@ -14,6 +14,7 @@ DsPage {
     property ListModel searchModel: ListModel{}
     property ListModel cartModel: ListModel{}
     property real checkoutTotals: 0
+    property string shiftLabel: qsTr("No shift is open")
 
     ColumnLayout {
         anchors.fill: parent
@@ -50,9 +51,12 @@ DsPage {
                 Layout.alignment: Qt.AlignVCenter
             }
 
-            Item {
+            DsLabel {
+                text: shiftLabel
+                color: Theme.txtHintColor
+                fontSize: Theme.smFontSize
+                elide: DsLabel.ElideRight
                 Layout.fillWidth: true
-                height: 1
             }
 
             Rectangle {
@@ -431,4 +435,24 @@ DsPage {
                         }
                     ])
     }
+
+    function loadShift() {
+        shiftRequest.clear()
+        var res = shiftRequest.send()
+        if (res.status !== 200 || !res.data || !res.data.open) {
+            shiftLabel = qsTr("No shift is open. Open it from Today.")
+            return
+        }
+        shiftLabel = qsTr("Shift open · float %1").arg(res.data.opening_float || 0)
+    }
+
+    Requests {
+        id: shiftRequest
+        token: dsController.token
+        baseUrl: dsController.baseUrl
+        path: "/fn/shift"
+        method: "GET"
+    }
+
+    Component.onCompleted: loadShift()
 }

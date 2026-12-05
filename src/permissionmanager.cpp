@@ -55,6 +55,7 @@ PermissionManager::PermissionManager(DsController *dsController, QObject *parent
     // Connect permission checks for changing user details
     connect(dsController, &DsController::loggedUserChanged,
             this, &PermissionManager::checkPermissions);
+    checkPermissions();
 }
 
 bool PermissionManager::hasPermission(const QString &module, const QString &action)
@@ -187,7 +188,7 @@ void PermissionManager::checkPermissions()
     // Check if logged in user is an admin
     setIsAdmin(
         !checkIfUserIsNull() && // If user is valid, false otherwise
-        m_dsController->loggedUser().value("role").toString() == "admin"
+        m_dsController->loggedUser().value("role").toString().trimmed().toLower() == QStringLiteral("admin")
         );
 
     // Update inventory permissions

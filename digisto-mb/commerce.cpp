@@ -11,9 +11,11 @@
 #include <vector>
 
 #include <mantisbase/mantisbase.h>
+#include <mantisbase/core/database.h>
 #include <mantisbase/core/http.h>
 #include <mantisbase/core/middlewares.h>
 #include <mantisbase/utils/utils.h>
+#include <soci/soci.h>
 
 namespace digisto::mb {
 
@@ -29,6 +31,20 @@ std::string nowIso()
     return QDateTime::currentDateTime().toString(Qt::ISODate).toStdString();
 }
 
+// The entity API never returns a password. Password changes still need the stored hash.
+std::string storedPasswordHash(const ::mb::MantisBase& app, const std::string& id)
+{
+    auto sql = app.db().session();
+    std::string hash;
+    *sql << "SELECT IFNULL(password, '') FROM tellers WHERE id = :id",
+        soci::use(id),
+        soci::into(hash);
+    if (!sql->got_data()) {
+        return {};
+    }
+    return hash;
+}
+
 bool flag(const ::mb::json& row, const char* key, bool fallback)
 {
     if (!row.contains(key) || row[key].is_null()) {
@@ -36,6 +52,9 @@ bool flag(const ::mb::json& row, const char* key, bool fallback)
     }
     if (row[key].is_boolean()) {
         return row[key].get<bool>();
+    }
+    if (row[key].is_number()) {
+        return row[key].get<double>() != 0;
     }
     return fallback;
 }
@@ -353,7 +372,7 @@ Quote priceCart(const ::mb::MantisBase& app, const ::mb::json& body, const ::mb:
 {
     const auto rows = listAll(app, "shift");
     for (const auto& row : rows) {
-        if (row.value("teller", "") == teller && row.value("status", "") == "open") {
+        if (jsonString(row, "teller") == teller && jsonString(row, "status") == "open") {
             return row;
         }
     }
@@ -524,39 +543,86 @@ void registerCommerceRoutes(::mb::MantisBase& app)
         }
     });
 
-    router.Post("/fn/staff-login", [](::mb::MbRequest& req, ::mb::MbResponse& res) {
+    // Passwords use POST /api/v1/auth/tellers/login. This route only checks a till PIN.
+    router.Post("/fn/pin-login", [](::mb::MbRequest& req, ::mb::MbResponse& res) {
         try {
             const auto body = req.jsonBody();
-            const std::string id = jsonString(body, "id");
+            const std::string identity = jsonString(body, "identity");
             const std::string secret = jsonString(body, "secret");
-            if (id.empty() || secret.empty()) {
-                res.sendJSON(400, {{"message", "Choose a person and enter a PIN or password"}});
+            if (identity.empty() || secret.size() < 4 || secret.size() > 8) {
+                res.sendJSON(400, {{"message", "Enter the email and a PIN"}});
                 return;
             }
-            const auto user = req.mbApp().entity("tellers").read(id);
-            if (!user.has_value() || !flag(*user, "active", true)) {
+            auto user = req.mbApp().entity("tellers").queryFromCols(identity, {"email"});
+            if (!user.has_value()) {
+                user = req.mbApp().entity("tellers").read(identity);
+            }
+            if (!user.has_value()) {
                 res.sendJSON(401, {{"message", "Login failed"}});
+                return;
+            }
+            if (!flag(*user, "active", true)) {
+                res.sendJSON(403, {{"message", "This account is on hold. Contact an admin."}});
                 return;
             }
             const auto pin = jsonString(*user, "pin");
-            const auto password = jsonString(*user, "password");
-            bool ok = false;
-            if (!pin.empty() && secret.size() <= 8) {
-                ok = ::mb::verifyPassword(secret, pin);
-            }
-            if (!ok && !password.empty()) {
-                ok = ::mb::verifyPassword(secret, password);
-            }
-            if (!ok) {
+            if (pin.empty() || !::mb::verifyPassword(secret, pin)) {
                 res.sendJSON(401, {{"message", "Login failed"}});
                 return;
             }
-            const auto token = req.mbApp().auth().createToken({{"id", id}, {"table", "tellers"}}, -1);
+            const auto id = jsonString(*user, "id");
+            const auto token = req.mbApp().auth().createToken({{"id", id}, {"entity", "tellers"}}, -1);
             res.sendJSON(200, {{"token", token}, {"user", publicUser(*user)}});
         } catch (const std::exception& e) {
             res.sendJSON(400, {{"message", e.what()}});
         }
     });
+
+    router.Get("/fn/shift", [](::mb::MbRequest& req, ::mb::MbResponse& res) {
+        if (!allowRoles(req, res, kAnyStaff)) {
+            return;
+        }
+        const auto tellerId = authUserId(req.get<::mb::json>("auth", ::mb::json::object()));
+        try {
+            for (const auto& row : listAll(req.mbApp(), "shift")) {
+                if (jsonString(row, "teller") == tellerId && jsonString(row, "status") == "open") {
+                    res.sendJSON(200, {
+                        {"open", true},
+                        {"id", jsonString(row, "id")},
+                        {"opening_float", jsonNumber(row, "opening_float", 0)},
+                        {"opened_at", jsonString(row, "opened_at")}
+                    });
+                    return;
+                }
+            }
+            res.sendJSON(200, {{"open", false}});
+        } catch (const std::exception& e) {
+            res.sendJSON(400, {{"message", e.what()}});
+        }
+    }, {::mb::requireEntityAuth("tellers")});
+
+    router.Post("/fn/shift-open", [](::mb::MbRequest& req, ::mb::MbResponse& res) {
+        if (!allowRoles(req, res, kSellRoles)) {
+            return;
+        }
+        try {
+            const auto auth = req.get<::mb::json>("auth", ::mb::json::object());
+            const auto tellerId = authUserId(auth);
+            const double opening = jsonNumber(req.jsonBody(), "opening_float", 0);
+            auto shift = ensureOpenShift(req.mbApp(), tellerId, authOrg(auth));
+            if (jsonNumber(shift, "opening_float", 0) == 0 && opening > 0) {
+                shift = req.mbApp().entity("shift").update(jsonString(shift, "id"), {{"opening_float", opening}});
+            }
+            res.sendJSON(200, {
+                {"open", true},
+                {"id", jsonString(shift, "id")},
+                {"opening_float", jsonNumber(shift, "opening_float", 0)},
+                {"opened_at", jsonString(shift, "opened_at")}
+            });
+        } catch (const std::exception& e) {
+            res.sendJSON(400, {{"message", e.what()}});
+        }
+    }, {::mb::requireEntityAuth("tellers")});
 
     router.Post("/fn/change-password", [](::mb::MbRequest& req, ::mb::MbResponse& res) {
         if (!allowRoles(req, res, kAnyStaff)) {
@@ -565,18 +631,20 @@ void registerCommerceRoutes(::mb::MantisBase& app)
         try {
             const auto auth = req.get<::mb::json>("auth", ::mb::json::object());
             const auto body = req.jsonBody();
-            const auto user = req.mbApp().entity("tellers").read(authUserId(auth));
+            const auto id = authUserId(auth);
+            const auto user = req.mbApp().entity("tellers").read(id);
             if (!user.has_value()) {
                 res.sendJSON(401, {{"message", "Login failed"}});
                 return;
             }
-            const auto oldPassword = body.value("oldPassword", "");
-            const auto password = body.value("password", "");
-            if (password.size() < 8 || !::mb::verifyPassword(oldPassword, user->value("password", ""))) {
+            const auto oldPassword = jsonString(body, "oldPassword");
+            const auto password = jsonString(body, "password");
+            const auto hash = storedPasswordHash(req.mbApp(), id);
+            if (password.size() < 8 || hash.empty() || !::mb::verifyPassword(oldPassword, hash)) {
                 res.sendJSON(400, {{"message", "The current password does not match"}});
                 return;
             }
-            auto updated = req.mbApp().entity("tellers").update(user->value("id", ""), {
+            auto updated = req.mbApp().entity("tellers").update(id, {
                 {"password", password},
                 {"reset_password_on_login", false}
             });
@@ -946,7 +1014,7 @@ void registerCommerceRoutes(::mb::MantisBase& app)
                 {"teller", tellerId},
                 {"status", "completed"},
                 {"number", std::to_string(saleCount)},
-                {"shift_id", shift.value("id", "")},
+                {"shift_id", jsonString(shift, "id")},
                 {"customer_id", customerId},
                 {"loyalty_earned", 0},
                 {"loyalty_redeemed", pointsRedeem}
@@ -1125,8 +1193,8 @@ void registerCommerceRoutes(::mb::MantisBase& app)
             const auto tellerId = authUserId(auth);
             ::mb::json shift = ::mb::json::object();
             for (const auto& row : listAll(req.mbApp(), "shift")) {
-                if (row.value("status", "") == "open" && (row.value("teller", "") == tellerId || shift.empty())) {
-                    if (row.value("teller", "") == tellerId) {
+                if (jsonString(row, "status") == "open" && (jsonString(row, "teller") == tellerId || shift.empty())) {
+                    if (jsonString(row, "teller") == tellerId) {
                         shift = row;
                         break;
                     }
@@ -1135,21 +1203,21 @@ void registerCommerceRoutes(::mb::MantisBase& app)
                     }
                 }
             }
-            if (shift.empty() || shift.value("id", "").empty()) {
+            if (shift.empty() || jsonString(shift, "id").empty()) {
                 res.sendJSON(400, {{"message", "There is no open day to close"}});
                 return;
             }
-            const auto shiftId = shift.value("id", "");
+            const auto shiftId = jsonString(shift, "id");
             double cash = jsonNumber(shift, "opening_float", 0);
             double discount = 0;
             double discountManual = 0;
             double voids = 0;
             ::mb::json tenders = ::mb::json::object();
             for (const auto& sale : listAll(req.mbApp(), "sales")) {
-                if (sale.value("shift_id", "") != shiftId) {
+                if (jsonString(sale, "shift_id") != shiftId) {
                     continue;
                 }
-                if (sale.value("status", "completed") == "voided") {
+                if (jsonString(sale, "status", "completed") == "voided") {
                     voids += jsonNumber(sale, "totals", 0);
                     continue;
                 }
@@ -1198,9 +1266,11 @@ void registerCommerceRoutes(::mb::MantisBase& app)
         double yesterdaySales = 0;
         double expectedCash = 0;
         bool dayOpen = false;
+        double openingFloat = 0;
+        std::string openedAt;
         try {
             for (const auto& sale : listAll(req.mbApp(), "sales")) {
-                if (sale.value("status", "completed") == "voided") {
+                if (jsonString(sale, "status", "completed") == "voided") {
                     continue;
                 }
                 const auto created = QDateTime::fromString(QString::fromStdString(sale.value("created", "")), Qt::ISODate);
@@ -1219,8 +1289,12 @@ void registerCommerceRoutes(::mb::MantisBase& app)
                 }
             }
             for (const auto& shift : listAll(req.mbApp(), "shift")) {
-                if (shift.value("status", "") == "open") {
+                if (jsonString(shift, "status") == "open") {
                     dayOpen = true;
+                    if (openedAt.empty()) {
+                        openingFloat = jsonNumber(shift, "opening_float", 0);
+                        openedAt = jsonString(shift, "opened_at");
+                    }
                     expectedCash += jsonNumber(shift, "opening_float", 0);
                 }
             }
@@ -1246,7 +1320,9 @@ void registerCommerceRoutes(::mb::MantisBase& app)
                 {"expected_cash", expectedCash},
                 {"open_credit", openCredit},
                 {"low_stock", lowStock},
-                {"day_open", dayOpen}
+                {"day_open", dayOpen},
+                {"opening_float", openingFloat},
+                {"opened_at", openedAt}
             });
         } catch (const std::exception& e) {
             res.sendJSON(500, {{"message", e.what()}});

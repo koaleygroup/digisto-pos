@@ -17,8 +17,8 @@ Button {
     property alias radius: bg.radius
 
     // Palette colors (text and background)
-    property string textColor: Theme.baseColor
-    property string bgColor: Theme.primaryColor
+    property string textColor: Theme.txtPrimaryColor
+    property string bgColor: Theme.baseAlt1Color
     property string bgHover: withOpacity(bgColor, 0.8)
     property string bgDown: withOpacity(bgColor, 0.6)
 
