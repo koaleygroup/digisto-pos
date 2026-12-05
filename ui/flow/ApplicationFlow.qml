@@ -15,6 +15,7 @@ Item {
 
     // Flag to hold whether sidebar is visible
     property bool sidebarShown: true
+    readonly property bool mobileNav: width < 720
 
     ColumnLayout {
         id: collayout
@@ -28,10 +29,14 @@ Item {
 
             DsSideBar {
                 id: sideBar
-                visible: dsController.isLoggedIn
-                Layout.preferredWidth: dsController.isLoggedIn && sidebarShown ?
-                                           Theme.appSidebarWidth : 0
+                visible: dsController.isLoggedIn && !root.mobileNav
+                Layout.preferredWidth: dsController.isLoggedIn && sidebarShown && !root.mobileNav
+                                           ? Theme.appSidebarWidth : 0
                 Layout.fillHeight: true
+
+                onMenuSelected: function(label) {
+                    handleMenuSelected(label)
+                }
             }
 
             Loader {
@@ -41,6 +46,88 @@ Item {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
             }
+        }
+
+        DsBottomNavBar {
+            id: bottomNav
+            visible: dsController.isLoggedIn && root.mobileNav
+            Layout.fillWidth: true
+            Layout.preferredHeight: visible ? Theme.lgBtnHeight + Theme.smSpacing : 0
+
+            onMenuSelected: function(label) {
+                handleMenuSelected(label)
+            }
+            onMoreClicked: moreDrawer.open()
+        }
+    }
+
+    DsMoreMenuDrawer {
+        id: moreDrawer
+        width: root.width
+        onMenuSelected: function(label) {
+            handleMenuSelected(label)
+        }
+    }
+
+    function handleMenuSelected(label) {
+        if (!applicationLoader.item || !dsController.isLoggedIn)
+            return
+
+        // pre-auth stack has no AppStackLayout
+        if (!applicationLoader.item.hasOwnProperty("dashboardLoader"))
+            return
+
+        var appStackLayout = applicationLoader.item
+        switch(label) {
+        case "dashboard": {
+            appStackLayout.currentIndex = 0
+            appStackLayout.dashboardLoader.active = true
+            break
+        }
+        case "teller": {
+            appStackLayout.currentIndex = 1
+            appStackLayout.tellerLoader.active = true
+            break
+        }
+        case "inventory": {
+            appStackLayout.currentIndex = 2
+            appStackLayout.inventoryLoader.active = true
+            break
+        }
+        case "organization": {
+            mainApp.toast.info(qsTr("Organization settings are temporarily unavailable."))
+            break
+        }
+        case "sales": {
+            appStackLayout.currentIndex = 4
+            appStackLayout.salesLoader.active = true
+            break
+        }
+        case "creditors": {
+            appStackLayout.currentIndex = 7
+            appStackLayout.creditorsLoader.active = true
+            break
+        }
+        case "settings": {
+            appStackLayout.currentIndex = 5
+            appStackLayout.settingsLoader.active = true
+            break
+        }
+        case "notifications": {
+            appStackLayout.currentIndex = 6
+            appStackLayout.notificationLoader.active = true
+            break
+        }
+        case "accounts": {
+            appStackLayout.currentIndex = 7
+            if (appStackLayout.accountsLoader)
+                appStackLayout.accountsLoader.active = true
+            break
+        }
+        case "profile": {
+            profilePopup.open()
+            break
+        }
         }
     }
 
@@ -67,80 +154,13 @@ Item {
             id: appStackLayout
 
             Component.onCompleted: {
-                appStackLayout.dashboardLoader.active=true;
+                appStackLayout.dashboardLoader.active = true
             }
 
             function overrideActiveTab() {
-                sideBar.currentSideBarMenu = "inventory"
-                appStackLayout.currentIndex=2;
-                appStackLayout.inventoryLoader.active=true;
-            }
-
-            Connections {
-                target: sideBar
-
-                function onMenuSelected(label) {
-                    switch(label) {
-                    case "dashboard": {
-                        appStackLayout.currentIndex=0;
-                        appStackLayout.dashboardLoader.active=true;
-                        break;
-                    }
-
-                    case "teller": {
-                        appStackLayout.currentIndex=1;
-                        appStackLayout.tellerLoader.active=true;
-                        break;
-                    }
-
-                    case "inventory": {
-                        appStackLayout.currentIndex=2;
-                        appStackLayout.inventoryLoader.active=true;
-                        break;
-                    }
-
-                    case "organization": {
-                        // Organization UI is deferred for now.
-                        mainApp.toast.info(qsTr("Organization settings are temporarily unavailable."))
-                        break;
-                    }
-
-                    case "sales": {
-                        appStackLayout.currentIndex=4;
-                        appStackLayout.salesLoader.active=true;
-                        break;
-                    }
-
-                    case "creditors": {
-                        appStackLayout.currentIndex=7;
-                        appStackLayout.creditorsLoader.active=true;
-                        break;
-                    }
-
-                    case "settings": {
-                        appStackLayout.currentIndex=5;
-                        appStackLayout.settingsLoader.active=true;
-                        break;
-                    }
-
-                    case "notifications": {
-                        appStackLayout.currentIndex=6;
-                        appStackLayout.notificationLoader.active=true;
-                        break;
-                    }
-
-                    case "accounts": {
-                        appStackLayout.currentIndex=7;
-                        appStackLayout.accountsLoader.active=true;
-                        break;
-                    }
-
-                    case "profile": {
-                        profilePopup.open()
-                        break;
-                    }
-                    }
-                }
+                globalModels.currentSideBarMenu = "inventory"
+                appStackLayout.currentIndex = 2
+                appStackLayout.inventoryLoader.active = true
             }
         }
     }

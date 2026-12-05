@@ -41,6 +41,7 @@ Item {
             anchors.bottom: extraslv.top
             anchors.top: logoitem.bottom
             anchors.bottomMargin: Theme.smSpacing
+            onMenuSelected: function(label) { sidebar.menuSelected(label) }
         }
 
         DsSideBarListView {
@@ -49,6 +50,7 @@ Item {
             height: (globalModels.sideMenuExtras.count * Theme.lgBtnHeight) + ((globalModels.sideMenuExtras.count-1) * spacing)
             anchors.bottom: parent.bottom
             model: globalModels.sideMenuExtras
+            onMenuSelected: function(label) { sidebar.menuSelected(label) }
         }
 
     }

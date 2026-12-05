@@ -33,13 +33,15 @@ Button {
     property string bgHover:    withOpacity(Theme.baseAlt1Color, 0.8)
     property string bgDown:     withOpacity(Theme.baseAlt1Color, 0.6)
 
+    signal activated(var label)
+
     onClicked: {
         // Set current label if checkable is set to `true`
         if(model.checkable)
             globalModels.currentSideBarMenu = model.label
 
-        // Emit signal
-        menuSelected(model.label)
+        // Emit upward for SideBar / BottomNav hosts
+        activated(model.label)
     }
 
     background: Rectangle {

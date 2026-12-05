@@ -226,24 +226,25 @@ DsPage {
             }
         }
 
-        // Chart + quick links: side-by-side on desktop, stacked on narrow.
+        // Chart + quick links: ~3:1 on desktop, stacked on narrow.
         GridLayout {
             width: parent.width
-            columns: root.isNarrow ? 1 : 4
+            columns: root.isNarrow ? 1 : 2
             rowSpacing: Theme.baseSpacing
             columnSpacing: Theme.baseSpacing
 
             DsChartCard {
                 id: chartCard
                 Layout.fillWidth: true
-                Layout.columnSpan: root.isNarrow ? 1 : 3
+                Layout.preferredWidth: root.isNarrow ? -1 : parent.width * 0.72
                 Layout.preferredHeight: root.isNarrow ? 280 : 400
                 Layout.minimumHeight: 220
             }
 
             DsDashboardQuickLinks {
-                Layout.fillWidth: true
-                Layout.columnSpan: 1
+                Layout.fillWidth: root.isNarrow
+                Layout.preferredWidth: root.isNarrow ? -1 : Math.min(280, parent.width * 0.26)
+                Layout.maximumWidth: root.isNarrow ? -1 : 320
                 Layout.preferredHeight: root.isNarrow ? implicitHeight : 400
                 Layout.minimumHeight: root.isNarrow ? 0 : 220
             }
