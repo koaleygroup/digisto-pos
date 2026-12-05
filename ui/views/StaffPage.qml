@@ -41,7 +41,8 @@ DsPage {
                 role: person.role || "cashier",
                 roleLabel: roleLabel(person.role || "cashier"),
                 status: active ? qsTr("Active") : qsTr("On hold"),
-                active: active
+                active: active,
+                adjust_stock: !!person.adjust_stock
             })
         }
     }
@@ -52,7 +53,8 @@ DsPage {
             name: data.name,
             email: data.email,
             role: data.role,
-            active: data.active !== false
+            active: data.active !== false,
+            adjust_stock: !!data.adjust_stock
         }
     }
 

@@ -16,6 +16,11 @@ Item {
     // Flag to hold whether sidebar is visible
     property bool sidebarShown: true
     readonly property bool mobileNav: width < 720
+    readonly property bool tellerSession: {
+        var role = (dsController.loggedUser && dsController.loggedUser.role)
+                ? String(dsController.loggedUser.role).toLowerCase() : ""
+        return dsController.isLoggedIn && role === "cashier"
+    }
 
     ColumnLayout {
         id: collayout
@@ -29,8 +34,8 @@ Item {
 
             DsSideBar {
                 id: sideBar
-                visible: dsController.isLoggedIn && !root.mobileNav
-                Layout.preferredWidth: dsController.isLoggedIn && sidebarShown && !root.mobileNav
+                visible: dsController.isLoggedIn && !root.mobileNav && !root.tellerSession
+                Layout.preferredWidth: dsController.isLoggedIn && sidebarShown && !root.mobileNav && !root.tellerSession
                                            ? Theme.appSidebarWidth : 0
                 Layout.fillHeight: true
 
@@ -50,7 +55,7 @@ Item {
 
         DsBottomNavBar {
             id: bottomNav
-            visible: dsController.isLoggedIn && root.mobileNav
+            visible: dsController.isLoggedIn && root.mobileNav && !root.tellerSession
             Layout.fillWidth: true
             Layout.preferredHeight: visible ? Theme.lgBtnHeight + Theme.smSpacing : 0
 

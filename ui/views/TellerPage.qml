@@ -5,6 +5,7 @@ import app.digisto.modules
 
 import "../controls"
 import "../popups"
+import "../js/main.js" as Djs
 
 DsPage {
     id: tellerpage
@@ -15,6 +16,8 @@ DsPage {
     property ListModel cartModel: ListModel{}
     property real checkoutTotals: 0
     property string shiftLabel: qsTr("No shift is open")
+    property bool shiftOpen: false
+    property var stockProduct: null
 
     ColumnLayout {
         anchors.fill: parent
@@ -59,6 +62,18 @@ DsPage {
                 Layout.fillWidth: true
             }
 
+            DsButton {
+                visible: dsPermissionManager.canUpdateInventory
+                text: qsTr("Stock")
+                enabled: tellerpage.shiftOpen
+                onClicked: stockPopup.open()
+            }
+
+            DsButton {
+                text: qsTr("Log out")
+                onClicked: Djs.logout()
+            }
+
             Rectangle {
                 height: Theme.lgBtnHeight
                 border.width: 1
@@ -100,7 +115,8 @@ DsPage {
 
             DsButton {
                 enabled: cartModel.count > 0 &&
-                         dsPermissionManager.isCashier
+                         dsPermissionManager.isCashier &&
+                         tellerpage.shiftOpen
                 iconType: IconType.basketShare
                 text: qsTr("Checkout")
                 Layout.preferredHeight: Theme.lgBtnHeight
@@ -120,7 +136,7 @@ DsPage {
         DsSearchInput {
             id: dsSearchInput
             model: searchModel
-            searchEnabled: dsPermissionManager.isCashier
+            searchEnabled: dsPermissionManager.isCashier && tellerpage.shiftOpen
             busy: searchitemrequest.running
             placeHolderText: qsTr("What are you looking for?")
             Layout.preferredHeight: Theme.lgBtnHeight
@@ -358,28 +374,23 @@ DsPage {
 
     function getProducts() {}
 
-    function searchItem(input) {
+    function searchItem(input, targetModel) {
+        var model = targetModel || searchModel
         var query = { q: input }
 
         searchitemrequest.clear()
         searchitemrequest.query = query;
         var res = searchitemrequest.send();
 
-        if(res.status===200) {
-            var data = res.data;
-            var items = data.items;
+        model.clear()
+        if (res.status !== 200 || !res.data || !res.data.items)
+            return
 
-            searchModel.clear()
-
-            for(var i=0; i<items.length; i++) {
-                var obj = items[i]
-                obj['fullname'] = `${obj.unit} ${obj.name}`
-                searchModel.append(obj)
-            }
-        }
-
-        else {
-            searchModel.clear()
+        var items = res.data.items
+        for (var i = 0; i < items.length; i++) {
+            var obj = items[i]
+            obj.fullname = `${obj.unit} ${obj.name}`
+            model.append(obj)
         }
     }
 
@@ -440,10 +451,45 @@ DsPage {
         shiftRequest.clear()
         var res = shiftRequest.send()
         if (res.status !== 200 || !res.data || !res.data.open) {
-            shiftLabel = qsTr("No shift is open. Open it from Today.")
+            shiftOpen = false
+            shiftLabel = qsTr("No shift is open")
+            shiftPopup.open()
             return
         }
+        shiftOpen = true
         shiftLabel = qsTr("Shift open · float %1").arg(res.data.opening_float || 0)
+        shiftPopup.close()
+    }
+
+    function openShift() {
+        shiftOpenRequest.clear()
+        shiftOpenRequest.body = { opening_float: Number(floatInput.input.text || 0) }
+        var res = shiftOpenRequest.send()
+        if (res.status !== 200) {
+            toast.error(Utils.error(res))
+            return
+        }
+        toast.success(qsTr("Shift opened"))
+        loadShift()
+    }
+
+    function saveStock() {
+        if (!stockProduct || !stockProduct.id) {
+            toast.warning(qsTr("Choose a product first"))
+            return
+        }
+        stockAdjustRequest.clear()
+        stockAdjustRequest.body = {
+            product_id: stockProduct.id,
+            stock: Number(stockCountInput.input.text || 0)
+        }
+        var res = stockAdjustRequest.send()
+        if (res.status !== 200) {
+            toast.error(Utils.error(res))
+            return
+        }
+        toast.success(qsTr("Stock updated"))
+        stockPopup.close()
     }
 
     Requests {
@@ -452,6 +498,143 @@ DsPage {
         baseUrl: dsController.baseUrl
         path: "/fn/shift"
         method: "GET"
+    }
+
+    Requests {
+        id: shiftOpenRequest
+        token: dsController.token
+        baseUrl: dsController.baseUrl
+        path: "/fn/shift-open"
+        method: "POST"
+    }
+
+    Requests {
+        id: stockAdjustRequest
+        token: dsController.token
+        baseUrl: dsController.baseUrl
+        path: "/fn/stock-adjust"
+        method: "POST"
+    }
+
+    QQCB.Popup {
+        id: shiftPopup
+        modal: true
+        closePolicy: QQCB.Popup.NoAutoClose
+        width: 420
+        padding: Theme.baseSpacing
+        x: (tellerpage.width - width) / 2
+        y: (tellerpage.height - height) / 2
+
+        background: Rectangle {
+            color: Theme.bodyColor
+            radius: Theme.btnRadius
+            border.color: Theme.shadowColor
+            border.width: 1
+        }
+
+        contentItem: Column {
+            spacing: Theme.smSpacing
+            width: shiftPopup.availableWidth
+
+            DsLabel {
+                width: parent.width
+                fontSize: Theme.h2
+                color: Theme.txtPrimaryColor
+                text: qsTr("Open the shift")
+            }
+
+            DsLabel {
+                width: parent.width
+                wrapMode: Text.WordWrap
+                color: Theme.txtHintColor
+                text: qsTr("Enter the cash already in the drawer. Selling stays closed until this shift is open.")
+            }
+
+            DsInputWithLabel {
+                id: floatInput
+                width: parent.width
+                label: qsTr("Opening float")
+                input.text: "0"
+            }
+
+            DsButton {
+                width: parent.width
+                text: qsTr("Open shift")
+                onClicked: tellerpage.openShift()
+            }
+
+            DsButton {
+                width: parent.width
+                text: qsTr("Log out")
+                onClicked: Djs.logout()
+            }
+        }
+    }
+
+    ListModel { id: stockSearchModel }
+
+    QQCB.Popup {
+        id: stockPopup
+        modal: true
+        width: 460
+        padding: Theme.baseSpacing
+        x: (tellerpage.width - width) / 2
+        y: (tellerpage.height - height) / 2
+        closePolicy: QQCB.Popup.CloseOnEscape | QQCB.Popup.CloseOnPressOutside
+
+        background: Rectangle {
+            color: Theme.bodyColor
+            radius: Theme.btnRadius
+            border.color: Theme.shadowColor
+            border.width: 1
+        }
+
+        contentItem: Column {
+            spacing: Theme.smSpacing
+            width: stockPopup.availableWidth
+
+            DsLabel {
+                width: parent.width
+                fontSize: Theme.h2
+                color: Theme.txtPrimaryColor
+                text: qsTr("Adjust stock")
+            }
+
+            DsSearchInput {
+                width: parent.width
+                model: stockSearchModel
+                searchEnabled: true
+                placeHolderText: qsTr("Find a product")
+                onTextChanged: function (text) {
+                    tellerpage.searchItem(text, stockSearchModel)
+                }
+                onAccepted: function (obj) {
+                    tellerpage.stockProduct = obj
+                    stockCountInput.input.text = String(obj.stock || 0)
+                }
+            }
+
+            DsLabel {
+                width: parent.width
+                elide: Text.ElideRight
+                color: Theme.txtHintColor
+                text: tellerpage.stockProduct
+                      ? (tellerpage.stockProduct.name || "")
+                      : qsTr("No product selected")
+            }
+
+            DsInputWithLabel {
+                id: stockCountInput
+                width: parent.width
+                label: qsTr("Counted stock")
+            }
+
+            DsButton {
+                width: parent.width
+                text: qsTr("Save stock")
+                onClicked: tellerpage.saveStock()
+            }
+        }
     }
 
     Component.onCompleted: loadShift()

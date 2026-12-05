@@ -71,7 +71,7 @@ Item {
 
     property var rolesModel: [
         {id: 'admin', label: qsTr('Admin')},
-        {id: 'cashier', label: qsTr('Cashier')},
+        {id: 'cashier', label: qsTr('Teller')},
         {id: 'manager', label: qsTr('General Manager')},
         {id: 'stock_manager', label: qsTr('Stock Manager')}
     ]
@@ -181,16 +181,12 @@ Item {
         var vertical = (businessSettings && businessSettings.vertical) ? businessSettings.vertical : "shop"
         var manager = isManagerRole()
         var stock = role === "stock_manager"
-        var cashier = role === "cashier"
         var showStock = vertical !== "service" && (manager || stock)
         var modes = businessSettings.payment_modes || ["credit"]
         var showPeople = manager && (businessSettings.loyalty_enabled || modes.indexOf("credit") >= 0)
 
         if (manager) {
             appendMenu(sideMenu, "dashboard", qsTr("Today"), IconType.chalkboard)
-            appendMenu(sideMenu, "teller", qsTr("Sell"), IconType.shoppingCartBolt)
-        } else if (cashier) {
-            appendMenu(sideMenu, "teller", qsTr("Sell"), IconType.shoppingCartBolt)
         }
 
         if (showStock)

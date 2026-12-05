@@ -29,10 +29,10 @@ Popup {
         if (index >= 0 && roleField.model && roleField.model[index])
             role = roleField.model[index].id
         if (role === "admin" || role === "manager")
-            return qsTr("Today, Sell, Stock, Books, People, Staff, and Admin.")
+            return qsTr("Today, Stock, Books, People, Staff, and Admin. Selling stays on a teller account.")
         if (role === "stock_manager")
             return qsTr("Stock, goods in, suppliers, and promotions.")
-        return qsTr("Sell. Can look at stock and people.")
+        return qsTr("The till only. A shift is required before selling. Stock changes only when that box is on.")
     }
 
     function selectRole(role) {
@@ -59,6 +59,7 @@ Popup {
         emailInput.input.text = ""
         passwordInput.input.text = ""
         pinInput.input.text = ""
+        stockBox.checked = false
         selectRole("cashier")
         open()
     }
@@ -66,6 +67,7 @@ Popup {
     function openRole(staff) {
         mode = "role"
         person = staff
+        stockBox.checked = !!staff.adjust_stock
         selectRole(staff.role || "cashier")
         open()
     }
@@ -84,6 +86,8 @@ Popup {
             role: chosenRole(),
             active: person ? person.active !== false : true
         }
+        if (mode === "add" || mode === "role")
+            body.adjust_stock = chosenRole() === "cashier" && stockBox.checked
         if (person && person.id)
             body.id = person.id
         if (mode === "add" || mode === "password") {
@@ -188,6 +192,13 @@ Popup {
                         label: qsTr("Role")
                         model: globalModels.rolesModel
                         placeholderText: qsTr("Choose a role")
+                    }
+
+                    DsCheckBox {
+                        id: stockBox
+                        visible: roleField.visible && root.chosenRole() === "cashier"
+                        checked: false
+                        text: qsTr("Can adjust stock from the till")
                     }
 
                     DsLabel {

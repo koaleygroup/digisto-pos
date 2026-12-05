@@ -21,7 +21,7 @@ namespace digisto::mb {
 
 namespace {
 
-const std::vector<std::string> kSellRoles{"admin", "manager", "cashier"};
+const std::vector<std::string> kSellRoles{"cashier"};
 const std::vector<std::string> kStockRoles{"admin", "manager", "stock_manager"};
 const std::vector<std::string> kManageRoles{"admin", "manager"};
 const std::vector<std::string> kAnyStaff{"admin", "manager", "cashier", "stock_manager"};
@@ -392,6 +392,24 @@ Quote priceCart(const ::mb::MantisBase& app, const ::mb::json& body, const ::mb:
     return app.entity("shift").create(shift);
 }
 
+::mb::json findOpenShift(const ::mb::MantisBase& app, const std::string& teller)
+{
+    for (const auto& row : listAll(app, "shift")) {
+        if (jsonString(row, "teller") == teller && jsonString(row, "status") == "open") {
+            return row;
+        }
+    }
+    return ::mb::json();
+}
+
+bool canAdjustStock(const ::mb::json& user)
+{
+    if (!user.contains("permissions") || !user["permissions"].is_object()) {
+        return false;
+    }
+    return flag(user["permissions"], "adjust_stock", false);
+}
+
 double paymentSum(const ::mb::json& payments)
 {
     double paid = 0;
@@ -624,6 +642,41 @@ void registerCommerceRoutes(::mb::MantisBase& app)
         }
     }, {::mb::requireEntityAuth("tellers")});
 
+    router.Post("/fn/stock-adjust", [](::mb::MbRequest& req, ::mb::MbResponse& res) {
+        if (!allowRoles(req, res, kAnyStaff)) {
+            return;
+        }
+        try {
+            const auto auth = req.get<::mb::json>("auth", ::mb::json::object());
+            const auto tellerId = authUserId(auth);
+            const auto user = req.mbApp().entity("tellers").read(tellerId);
+            const auto role = user.has_value() ? jsonString(*user, "role") : authRole(auth);
+            const bool manager = role == "admin" || role == "manager" || role == "stock_manager";
+            const bool tellerAllowed = role == "cashier" && user.has_value() && canAdjustStock(*user);
+            if (!manager && !tellerAllowed) {
+                res.sendJSON(403, {{"message", "You do not have access to change stock"}});
+                return;
+            }
+            const auto body = req.jsonBody();
+            const auto productId = jsonString(body, "product_id");
+            if (productId.empty() || !body.contains("stock") || !body["stock"].is_number()) {
+                res.sendJSON(400, {{"message", "Choose a product and enter the counted stock"}});
+                return;
+            }
+            const auto product = req.mbApp().entity("product").read(productId);
+            if (!product.has_value()) {
+                res.sendJSON(404, {{"message", "Product was not found"}});
+                return;
+            }
+            const double next = body["stock"].get<double>();
+            const double delta = next - jsonNumber(*product, "stock", 0);
+            applyStockDelta(req.mbApp(), productId, delta, "count", "", tellerId, authOrg(auth));
+            res.sendJSON(200, {{"id", productId}, {"stock", next}});
+        } catch (const std::exception& e) {
+            res.sendJSON(400, {{"message", e.what()}});
+        }
+    }, {::mb::requireEntityAuth("tellers")});
+
     router.Post("/fn/change-password", [](::mb::MbRequest& req, ::mb::MbResponse& res) {
         if (!allowRoles(req, res, kAnyStaff)) {
             return;
@@ -668,7 +721,8 @@ void registerCommerceRoutes(::mb::MantisBase& app)
                     {"email", jsonString(row, "email")},
                     {"role", jsonString(row, "role", "cashier")},
                     {"active", flag(row, "active", true)},
-                    {"has_pin", hasPin}
+                    {"has_pin", hasPin},
+                    {"adjust_stock", canAdjustStock(row)}
                 });
             }
             res.sendJSON(200, {{"items", items}});
@@ -699,6 +753,8 @@ void registerCommerceRoutes(::mb::MantisBase& app)
                 res.sendJSON(400, {{"message", "PIN must be 4 to 8 characters"}});
                 return;
             }
+            const bool setStock = body.contains("adjust_stock");
+            const ::mb::json permissions = {{"adjust_stock", role == "cashier" && flag(body, "adjust_stock", false)}};
             ::mb::json saved;
             if (id.empty()) {
                 if (password.size() < 8) {
@@ -711,7 +767,8 @@ void registerCommerceRoutes(::mb::MantisBase& app)
                     {"password", password},
                     {"role", role},
                     {"active", active},
-                    {"reset_password_on_login", false}
+                    {"reset_password_on_login", false},
+                    {"permissions", permissions}
                 });
             } else {
                 ::mb::json patch = {
@@ -720,6 +777,9 @@ void registerCommerceRoutes(::mb::MantisBase& app)
                     {"role", role},
                     {"active", active}
                 };
+                if (setStock) {
+                    patch["permissions"] = permissions;
+                }
                 if (password.size() >= 8) {
                     patch["password"] = password;
                 } else if (!password.empty()) {
@@ -738,7 +798,8 @@ void registerCommerceRoutes(::mb::MantisBase& app)
                 {"email", jsonString(saved, "email")},
                 {"role", jsonString(saved, "role")},
                 {"active", flag(saved, "active", true)},
-                {"has_pin", hasPin}
+                {"has_pin", hasPin},
+                {"adjust_stock", canAdjustStock(saved)}
             });
         } catch (const std::exception& e) {
             res.sendJSON(400, {{"message", e.what()}});
@@ -1000,7 +1061,11 @@ void registerCommerceRoutes(::mb::MantisBase& app)
                 }
             }
 
-            const auto shift = ensureOpenShift(req.mbApp(), tellerId, org);
+            const auto shift = findOpenShift(req.mbApp(), tellerId);
+            if (!shift.is_object()) {
+                res.sendJSON(400, {{"message", "Open a shift before selling"}});
+                return;
+            }
             const auto saleCount = listAll(req.mbApp(), "sales").size() + 1;
             ::mb::json salesData = {
                 {"totals", quote.total},

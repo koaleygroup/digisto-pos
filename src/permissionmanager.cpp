@@ -191,10 +191,15 @@ void PermissionManager::checkPermissions()
         m_dsController->loggedUser().value("role").toString().trimmed().toLower() == QStringLiteral("admin")
         );
 
+    const auto signedIn = m_dsController ? m_dsController->loggedUser() : QVariantMap{};
+    const auto role = signedIn.value(QStringLiteral("role")).toString().trimmed().toLower();
+    const bool adjustStock = signedIn.value(QStringLiteral("permissions")).toMap()
+                                 .value(QStringLiteral("adjust_stock")).toBool();
+
     // Update inventory permissions
     setCanViewInventory(hasInventoryPermission("view"));
     setCanCreateInventory(hasInventoryPermission("create"));
-    setCanUpdateInventory(hasInventoryPermission("update"));
+    setCanUpdateInventory(hasInventoryPermission("update") || adjustStock);
     setCanDeleteInventory(hasInventoryPermission("delete"));
 
     // Update supply permissions
@@ -233,8 +238,8 @@ void PermissionManager::checkPermissions()
     setCanUpdateUserAccounts(hasUserAccountsPermission("update"));
     setCanDeleteUserAccounts(hasUserAccountsPermission("delete"));
 
-    // Cashier gate no longer requires organization capability in no-org mode.
-    setIsCashier(canViewSales() && canCreateSales() && canViewInventory());
+    // Only a teller account can sell. Admin and manager accounts stay off the till.
+    setIsCashier(role == QStringLiteral("cashier"));
 }
 
 bool PermissionManager::canViewSupply() const

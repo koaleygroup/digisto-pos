@@ -15,8 +15,6 @@ DsPage {
 
     // Model to hold last 10 sales data
     property ListModel salesModel: ListModel {}
-    property bool dayOpen: false
-    property string shiftLabel: qsTr("No shift is open")
 
     // Responsive breakpoints for the content column width.
     readonly property bool isNarrow: width < 720
@@ -123,33 +121,6 @@ DsPage {
 
                     onClicked: fetchDashboardData()
                 }
-            }
-        }
-
-        RowLayout {
-            width: parent.width
-            spacing: Theme.xsSpacing
-
-            DsLabel {
-                text: root.shiftLabel
-                color: Theme.txtPrimaryColor
-                fontSize: Theme.baseFontSize
-                Layout.fillWidth: true
-                wrapMode: Text.WordWrap
-            }
-
-            DsInputWithLabel {
-                id: floatInput
-                visible: !root.dayOpen
-                Layout.preferredWidth: 180
-                label: qsTr("Opening float")
-                input.text: "0"
-            }
-
-            DsButton {
-                visible: !root.dayOpen
-                text: qsTr("Open shift")
-                onClicked: root.openShift()
             }
         }
 
@@ -675,22 +646,6 @@ DsPage {
         globalModels.gridModel.setProperty(3, "description",
             (res.data.day_open ? qsTr("Day is still open. ") : qsTr("Day is closed. "))
             + qsTr("Products at or under their reorder level"))
-        root.dayOpen = !!res.data.day_open
-        root.shiftLabel = root.dayOpen
-                ? qsTr("Shift open since %1 · float %2").arg(res.data.opened_at || "").arg(res.data.opening_float || 0)
-                : qsTr("No shift is open. Enter the drawer float, then open the shift.")
-    }
-
-    function openShift() {
-        shiftOpenRequest.clear()
-        shiftOpenRequest.body = { opening_float: Number(floatInput.input.text || 0) }
-        var res = shiftOpenRequest.send()
-        if (res.status !== 200) {
-            toast.error(Utils.error(res))
-            return
-        }
-        toast.success(qsTr("Shift opened"))
-        fetchSummary()
     }
 
     function printPriceList() {
@@ -705,14 +660,6 @@ DsPage {
             toast.success(qsTr("Price list saved to ") + path)
         else
             toast.error(qsTr("Could not write the price list"))
-    }
-
-    Requests {
-        id: shiftOpenRequest
-        token: dsController.token
-        baseUrl: dsController.baseUrl
-        path: "/fn/shift-open"
-        method: "POST"
     }
 
     Requests {
