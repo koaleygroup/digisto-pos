@@ -58,7 +58,8 @@ Rectangle {
                 var xdata = Utils.last7Days()
                 salesChart.xAxisLabels = xdata
                 salesChart.yAxisData = Array(xdata.length).fill(0);
-                salesChart.chart.animateToNewData();
+                if (salesChart.chart)
+                    salesChart.chart.animateToNewData();
             }
 
             Component.onCompleted: loadTableData()
@@ -107,7 +108,8 @@ Rectangle {
         }
         }
 
-        salesChart.chart.animateToNewData();
+        if (salesChart.chart)
+            salesChart.chart.animateToNewData();
     }
 
     function fetchSalesDataFromDate(date, count) {

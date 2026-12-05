@@ -17,13 +17,31 @@ Item {
     property var xAxisLabels
     property var yAxisData
 
-    onXAxisLabelsChanged: {
-        canvasBars.chartData.labels = xAxisLabels
-        canvasBars.requestPaint()
+    // Stable chart payload — avoid rebinding a new object on every Theme/layout tick,
+    // which used to leave Chart.js holding a detached/undefined data reference.
+    property var chartDataStore: ({
+        labels: ['-','-','-','-','-','-','-','-'],
+        datasets: [
+            {
+                label: 'Sales Data',
+                backgroundColor: Theme.warningAltColor,
+                stack: 'Stack 0',
+                data: [0,0,0,0,0,0,0,0]
+            }
+        ]
+    })
 
+    onXAxisLabelsChanged: {
+        if (!xAxisLabels || !chartDataStore || !chartDataStore.datasets)
+            return
+        chartDataStore.labels = xAxisLabels
+        canvasBars.requestPaint()
     }
+
     onYAxisDataChanged: {
-        canvasBars.chartData.datasets[0].data = yAxisData
+        if (!yAxisData || !chartDataStore || !chartDataStore.datasets || !chartDataStore.datasets[0])
+            return
+        chartDataStore.datasets[0].data = yAxisData
         canvasBars.requestPaint()
     }
 
@@ -35,20 +53,7 @@ Item {
         animationEasingType: Easing.Linear
         animationDuration: 200
         anchors.fill: parent
-
-
-        chartData: { return {
-                labels: ['-','-','-','-','-','-','-','-'],
-                datasets: [
-                    {
-                        label: 'Sales Data',
-                        backgroundColor: Theme.warningAltColor, // '#ff9999',
-                        stack: 'Stack 0',
-                        data: [0,0,0,0,0,0,0,0]
-                    }
-                ]
-            }
-        }
+        chartData: root.chartDataStore
 
         chartOptions: {
             return {
@@ -79,6 +84,15 @@ Item {
                         }]
                 }
             }
+        }
+    }
+
+    Connections {
+        target: dsController
+        function onIsDarkThemeChanged() {
+            if (root.chartDataStore && root.chartDataStore.datasets && root.chartDataStore.datasets[0])
+                root.chartDataStore.datasets[0].backgroundColor = Theme.warningAltColor
+            canvasBars.requestPaint()
         }
     }
 }

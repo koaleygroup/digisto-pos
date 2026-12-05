@@ -23,15 +23,39 @@ Canvas {
     property var        memorizedData
     property var        memorizedOptions
     property alias      animationRunning: chartAnimator.running
-    
+
     signal animationFinished()
+
+    function hasUsableChartData() {
+        return chartData && chartData.datasets && chartData.datasets.length > 0
+    }
 
     function animateToNewData()
     {
+        if (!jsChart || !hasUsableChartData())
+            return
+
         chartAnimationProgress = 0.1;
-        if(jsChart)
-            jsChart.update();
+        jsChart.update();
         chartAnimator.restart();
+    }
+
+    // During layout collapse (e.g. mobile width) the canvas context is reset and
+    // Chart.js resize/draw against a dead instance. Debounce and rebuild via paint.
+    function scheduleRebuild() {
+        rebuildTimer.restart()
+    }
+
+    Timer {
+        id: rebuildTimer
+        interval: 60
+        repeat: false
+        onTriggered: {
+            if (root.width <= 0 || root.height <= 0)
+                return
+            memorizedContext = null
+            root.requestPaint()
+        }
     }
 
     MouseArea {
@@ -107,37 +131,41 @@ Canvas {
     }
 
     onPaint: {
-        if(root.getContext('2d') !== null && memorizedContext !== root.getContext('2d') ||
-                memorizedData !== root.chartData || memorizedOptions !== root.chartOptions) {
-            var ctx = root.getContext('2d');
+        // Skip while layout collapses the canvas (mobile ↔ desktop transitions).
+        if (root.width <= 0 || root.height <= 0)
+            return
 
+        var ctx = root.getContext('2d')
+        if (!ctx || !hasUsableChartData())
+            return
+
+        // Precedence fix: only rebuild when we have a real context AND something changed.
+        var needsRebuild = (memorizedContext !== ctx)
+                || (memorizedData !== root.chartData)
+                || (memorizedOptions !== root.chartOptions)
+
+        if (needsRebuild) {
             jsChart = new Chart.build(ctx, {
                                           type: root.chartType,
                                           data: root.chartData,
                                           options: root.chartOptions
                                       });
 
-            memorizedData = root.chartData ;
-            memorizedContext = root.getContext('2d');
-            memorizedOptions = root.chartOptions;
+            memorizedData = root.chartData
+            memorizedContext = ctx
+            memorizedOptions = root.chartOptions
 
-            root.jsChart.bindEvents(function(newHandler) {event.handler = newHandler;});
+            if (root.jsChart && root.jsChart.bindEvents) {
+                root.jsChart.bindEvents(function(newHandler) { event.handler = newHandler; });
+            }
 
             chartAnimator.start();
         }
 
-        jsChart.draw(chartAnimationProgress);
+        if (jsChart && jsChart.config && jsChart.config.data)
+            jsChart.draw(chartAnimationProgress);
     }
 
-    onWidthChanged: {
-        if(jsChart) {
-            jsChart.resize();
-        }
-    }
-
-    onHeightChanged: {
-        if(jsChart) {
-            jsChart.resize();
-        }
-    }
+    onWidthChanged: scheduleRebuild()
+    onHeightChanged: scheduleRebuild()
 }
