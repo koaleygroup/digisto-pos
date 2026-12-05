@@ -83,6 +83,9 @@ public:
     // Invokables
     // ------------------------------------------------------------------------------ //
 
+    // module is the area name, action is view, create, update, write, close, or void.
+    Q_INVOKABLE bool hasPermission(const QString &module, const QString &action);
+
     // Syntax sugars for each table/module
     Q_INVOKABLE bool hasOrganizationPermission(const QString &action);
     Q_INVOKABLE bool hasUserAccountsPermission(const QString &action);
@@ -232,11 +235,6 @@ private:
     // ------------------------------------------------------------------------------ //
     // Private Class Functions
     // ------------------------------------------------------------------------------ //
-    // Check for access permissions given;
-    //  'module' -> Table name
-    //  'action' -> read/write/delete/update/etc
-    bool hasPermission(const QString &module, const QString &action);
-
     bool checkIfUserIsNull();
 
     // ------------------------------------------------------------------------------ //
