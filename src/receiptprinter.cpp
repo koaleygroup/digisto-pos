@@ -2,9 +2,31 @@
 
 #include <QDateTime>
 #include <QDebug>
+#include <QFileInfo>
 #include <QPrinter>
 #include <QPrinterInfo>
 #include <QTextDocument>
+#include <QUrl>
+
+namespace {
+
+QString esc(const QString &value)
+{
+    return value.toHtmlEscaped();
+}
+
+QString fileUrlForLocalPath(const QString &path)
+{
+    if (path.isEmpty()) {
+        return {};
+    }
+    if (path.startsWith(QStringLiteral("file:"))) {
+        return path;
+    }
+    return QUrl::fromLocalFile(path).toString();
+}
+
+} // namespace
 
 ReceiptPrinter::ReceiptPrinter(QObject *parent)
     : QObject{parent}
@@ -20,26 +42,76 @@ bool ReceiptPrinter::hasDefaultPrinter() const
 bool ReceiptPrinter::printSaleReceipt(const QVariantMap &sale,
                                       const QVariantList &products,
                                       const QVariantMap &payments,
-                                      const QString &storeName)
+                                      const QVariantMap &business)
 {
     if (!hasDefaultPrinter()) {
         qDebug() << "Receipt print skipped: no default printer attached";
         return false;
     }
 
+    const QString storeName = business.value(QStringLiteral("name")).toString().trimmed().isEmpty()
+            ? QStringLiteral("Digisto POS")
+            : business.value(QStringLiteral("name")).toString().trimmed();
+    const QString motto = business.value(QStringLiteral("motto")).toString().trimmed();
+    const QString address = business.value(QStringLiteral("address")).toString().trimmed();
+    const QString phone = business.value(QStringLiteral("phone")).toString().trimmed();
+    const QString email = business.value(QStringLiteral("email")).toString().trimmed();
+    const QString taxId = business.value(QStringLiteral("taxId")).toString().trimmed();
+    const QString website = business.value(QStringLiteral("website")).toString().trimmed();
+    const QString footer = business.value(QStringLiteral("receiptFooter")).toString().trimmed().isEmpty()
+            ? QStringLiteral("Thank you!")
+            : business.value(QStringLiteral("receiptFooter")).toString().trimmed();
+    const QString logoPath = business.value(QStringLiteral("logoPath")).toString().trimmed();
+    const QString logoUrl = fileUrlForLocalPath(logoPath);
+
     QString html;
     html += QStringLiteral("<html><body style='font-family: monospace; font-size: 11pt;'>");
-    html += QStringLiteral("<h2 style='text-align:center; margin:0;'>%1</h2>").arg(storeName.toHtmlEscaped());
+
+    if (!logoUrl.isEmpty() && QFileInfo::exists(logoPath.startsWith(QStringLiteral("file:"))
+                                               ? QUrl(logoPath).toLocalFile()
+                                               : logoPath)) {
+        html += QStringLiteral("<div style='text-align:center; margin-bottom:6px;'>"
+                               "<img src='%1' height='64'/></div>")
+                    .arg(esc(logoUrl));
+    }
+
+    html += QStringLiteral("<h2 style='text-align:center; margin:0;'>%1</h2>").arg(esc(storeName));
+    if (!motto.isEmpty()) {
+        html += QStringLiteral("<p style='text-align:center; margin:2px 0; font-style:italic;'>%1</p>")
+                    .arg(esc(motto));
+    }
+
+    QStringList contactLines;
+    if (!address.isEmpty()) {
+        contactLines << esc(address);
+    }
+    if (!phone.isEmpty()) {
+        contactLines << QStringLiteral("Tel: %1").arg(esc(phone));
+    }
+    if (!email.isEmpty()) {
+        contactLines << esc(email);
+    }
+    if (!website.isEmpty()) {
+        contactLines << esc(website);
+    }
+    if (!taxId.isEmpty()) {
+        contactLines << QStringLiteral("Tax/PIN: %1").arg(esc(taxId));
+    }
+    if (!contactLines.isEmpty()) {
+        html += QStringLiteral("<p style='text-align:center; margin:4px 0; font-size:9pt;'>%1</p>")
+                    .arg(contactLines.join(QStringLiteral("<br/>")));
+    }
+
     html += QStringLiteral("<p style='text-align:center; margin:4px 0;'>Payment Receipt</p>");
     html += QStringLiteral("<hr/>");
 
     const QString saleId = sale.value(QStringLiteral("id")).toString();
     const QString created = sale.value(QStringLiteral("created")).toString();
     html += QStringLiteral("<p><b>Sale:</b> %1<br/><b>Date:</b> %2</p>")
-                .arg(saleId.toHtmlEscaped(),
+                .arg(esc(saleId),
                      created.isEmpty()
                          ? QDateTime::currentDateTime().toString(Qt::ISODate)
-                         : created.toHtmlEscaped());
+                         : esc(created));
 
     html += QStringLiteral("<table width='100%' cellspacing='0' cellpadding='2'>");
     html += QStringLiteral("<tr><td><b>Item</b></td><td align='right'><b>Qty</b></td>"
@@ -57,7 +129,7 @@ bool ReceiptPrinter::printSaleReceipt(const QVariantMap &sale,
         const double line = qty * price;
         computedTotals += line;
         html += QStringLiteral("<tr><td>%1</td><td align='right'>%2</td><td align='right'>%3</td></tr>")
-                    .arg(name.toHtmlEscaped(),
+                    .arg(esc(name),
                          QString::number(qty, 'f', 2),
                          QString::number(line, 'f', 2));
     }
@@ -78,12 +150,12 @@ bool ReceiptPrinter::printSaleReceipt(const QVariantMap &sale,
                 continue;
             }
             html += QStringLiteral("%1: %2<br/>")
-                        .arg(label.toHtmlEscaped(), QString::number(amount, 'f', 2));
+                        .arg(esc(label), QString::number(amount, 'f', 2));
         }
         html += QStringLiteral("</p>");
     }
 
-    html += QStringLiteral("<p style='text-align:center;'>Thank you!</p></body></html>");
+    html += QStringLiteral("<p style='text-align:center;'>%1</p></body></html>").arg(esc(footer));
 
     try {
         QPrinter printer(QPrinterInfo::defaultPrinter());

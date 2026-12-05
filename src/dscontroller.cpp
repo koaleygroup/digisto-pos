@@ -2,6 +2,8 @@
 #include <QIcon>
 #include <QJsonArray>
 #include <QStandardPaths>
+#include <QUrl>
+#include <QDebug>
 #include "qaesencryption.h"
 #include "globals.h"
 #include "config.hpp"
@@ -84,11 +86,18 @@ DsController::DsController(QObject *parent)
     m_organization = org.isNull() ? QVariantMap() : org.toMap();
     // qDebug() << m_organization;
 
+    // Local business profile for receipts / exports
+    auto business = getValue("businessProfile", "json");
+    m_businessProfile = business.isNull() ? QVariantMap() : business.toMap();
+
     // -----------------------------
     // Late Connections            |
     // -----------------------------
     connect(this, &DsController::tokenChanged, this, &DsController::onTokenChanged);
     connect(this, &DsController::organizationChanged, this, &DsController::onOrganizationChanged);
+    connect(this, &DsController::businessProfileChanged, this, [this]() {
+        setValueJSON(QStringLiteral("businessProfile"), QStringLiteral("json"), m_businessProfile);
+    });
 }
 
 DsController::~DsController()
@@ -286,6 +295,58 @@ QStringList DsController::allowedPaymentModeIds() const
         QStringLiteral("cheque"),
         QStringLiteral("credit")
     };
+}
+
+QVariantMap DsController::businessProfile() const
+{
+    return m_businessProfile;
+}
+
+void DsController::setBusinessProfile(const QVariantMap &profile)
+{
+    m_businessProfile = profile;
+    emit businessProfileChanged();
+}
+
+QVariantMap DsController::resolvedBusinessProfile() const
+{
+    QVariantMap profile = m_businessProfile;
+    const QString name = profile.value(QStringLiteral("name")).toString().trimmed();
+    if (name.isEmpty()) {
+        const QString orgName = m_organization.value(QStringLiteral("name")).toString().trimmed();
+        profile.insert(QStringLiteral("name"),
+                       orgName.isEmpty() ? QStringLiteral("Digisto POS") : orgName);
+    }
+    if (profile.value(QStringLiteral("receiptFooter")).toString().trimmed().isEmpty()) {
+        profile.insert(QStringLiteral("receiptFooter"), QStringLiteral("Thank you!"));
+    }
+    return profile;
+}
+
+QString DsController::importBusinessLogo(const QString &sourcePath)
+{
+    QString path = sourcePath.trimmed();
+    if (path.startsWith(QStringLiteral("file://"))) {
+        path = QUrl(path).toLocalFile();
+    }
+    if (path.isEmpty() || !QFileInfo::exists(path)) {
+        return {};
+    }
+
+    const QFileInfo info(path);
+    const QString destDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
+            + QStringLiteral("/business");
+    QDir().mkpath(destDir);
+
+    const QString destPath = destDir + QStringLiteral("/logo.") + info.suffix().toLower();
+    if (QFile::exists(destPath)) {
+        QFile::remove(destPath);
+    }
+    if (!QFile::copy(path, destPath)) {
+        qWarning() << "Failed to copy business logo from" << path << "to" << destPath;
+        return {};
+    }
+    return destPath;
 }
 
 void DsController::setAllowedPaymentModeIds(const QStringList &ids)

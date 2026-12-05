@@ -49,6 +49,9 @@ public:
     Q_PROPERTY(QString token MEMBER m_token NOTIFY tokenChanged FINAL)
     Q_PROPERTY(QVariantMap organization READ organization WRITE setOrganization NOTIFY organizationChanged FINAL)
 
+    // Local business profile used on receipts / exports (independent of org onboarding).
+    Q_PROPERTY(QVariantMap businessProfile READ businessProfile WRITE setBusinessProfile NOTIFY businessProfileChanged FINAL)
+
     // ------------------------------------------ //
     //          DsController Invokables           //
     // ------------------------------------------ //
@@ -82,11 +85,20 @@ public:
     Q_INVOKABLE QStringList allowedPaymentModeIds() const;
     Q_INVOKABLE void setAllowedPaymentModeIds(const QStringList &ids);
 
+    // Copy a picked logo into app data and return the local file path (empty on failure).
+    Q_INVOKABLE QString importBusinessLogo(const QString &sourcePath);
+
+    // Business profile with name fallbacks for receipts / exports.
+    Q_INVOKABLE QVariantMap resolvedBusinessProfile() const;
+
     QString baseUrl() const;
     void setBaseUrl(const QString &newBaseUrl);
 
     QVariantMap organization() const;
     void setOrganization(const QVariantMap &newOrganization);
+
+    QVariantMap businessProfile() const;
+    void setBusinessProfile(const QVariantMap &profile);
 
     QVariantMap loggedUser() const;
     void setLoggedUser(const QVariantMap &newLoggedUser);
@@ -114,6 +126,8 @@ signals:
     void tokenChanged();
 
     void organizationChanged();
+
+    void businessProfileChanged();
 
     void isDarkThemeChanged();
 
@@ -145,6 +159,7 @@ private:
     QVariantMap m_loggedUser;
     QString m_token;
     QVariantMap m_organization;
+    QVariantMap m_businessProfile;
     QString m_baseUrl;
     bool m_isLoggedIn;
     digisto::mb::MantisBaseHost* mbWorker;

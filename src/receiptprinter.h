@@ -13,10 +13,12 @@ public:
 
     // Returns true when a print job was submitted. Returns false (without error)
     // when no printer is available or print support is unavailable.
+    // `business` may include: name, motto, address, phone, email, taxId,
+    // website, logoPath, receiptFooter.
     Q_INVOKABLE bool printSaleReceipt(const QVariantMap &sale,
                                       const QVariantList &products = {},
                                       const QVariantMap &payments = {},
-                                      const QString &storeName = QStringLiteral("Digisto POS"));
+                                      const QVariantMap &business = {});
 
     Q_INVOKABLE bool hasDefaultPrinter() const;
 };

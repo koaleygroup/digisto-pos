@@ -85,6 +85,7 @@
         <file>ui/controls/DsCard.qml</file>
         <file>ui/controls/DsSettingsStackPage.qml</file>
         <file>ui/views/settings/DsGeneralSettings.qml</file>
+        <file>ui/views/settings/DsBusinessSettings.qml</file>
         <file>ui/views/settings/DsPaymentsSettings.qml</file>
         <file>ui/views/settings/DsAccountSettings.qml</file>
         <file>ui/controls/DsSwitch.qml</file>

@@ -494,9 +494,6 @@ Popup {
     }
 
     function printPaymentReceipt() {
-        var storeName = (dsController.organization && dsController.organization.name)
-                ? dsController.organization.name
-                : qsTr("Digisto POS")
         var sale = lastSaleRecord || { totals: root.totals }
         if (!sale.totals)
             sale.totals = root.totals
@@ -506,7 +503,7 @@ Popup {
                     sale,
                     lastSaleProducts || [],
                     lastSalePayments || {},
-                    storeName)
+                    dsController.resolvedBusinessProfile())
     }
 
     function completeCheckoutSession() {
