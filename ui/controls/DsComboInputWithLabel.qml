@@ -229,4 +229,9 @@ Rectangle {
         input.text = ''
         listview.currentIndex = -1
     }
+
+    function setSelection(index, label) {
+        listview.currentIndex = index
+        input.text = label || ""
+    }
 }

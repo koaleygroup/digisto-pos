@@ -36,11 +36,10 @@ Popup {
     }
 
     function selectRole(role) {
-        var roles = globalModels.rolesModel
+        var roles = globalModels.rolesModel || []
         for (var i = 0; i < roles.length; i++) {
             if (roles[i].id === role) {
-                roleField.currentIndex = i
-                roleField.input.text = roles[i].label
+                roleField.setSelection(i, roles[i].label)
                 return
             }
         }
