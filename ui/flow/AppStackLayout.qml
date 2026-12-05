@@ -11,7 +11,7 @@ StackLayout {
     property alias tellerLoader: tellerloader
     property alias inventoryLoader: inventoryloader
     property alias salesLoader: salesloader
-    property alias organizationLoader: organizationloader
+    property alias staffLoader: staffloader
     property alias settingsLoader: settingsloader
     property alias notificationLoader: notificationloader
     property alias creditorsLoader: creditorsloader
@@ -58,19 +58,18 @@ StackLayout {
         }
     } // Inventory Component
 
-    // OrganizationPage Loader
     DsFlowLoader {
-        id: organizationloader
-        active: false // root.currentIndex===3
+        id: staffloader
+        active: false
         asynchronous: true
         sourceComponent: Component {
-            id: organizationComponent
+            id: staffComponent
 
-            OrganizationPage {
-                id: organizationPage
+            StaffPage {
+                id: staffPage
             }
         }
-    } // Organization Component
+    }
 
     // SalesPage Loader
     DsFlowLoader {

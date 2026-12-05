@@ -15,6 +15,14 @@ function checkIfLoggedIn() {
 }
 
 function logout() {
+    var user = dsController.loggedUser || {}
+    if (user.email) {
+        dsController.setValueJSON("lastSignedIn", "json", {
+            name: user.name || "",
+            email: user.email,
+            role: user.role || ""
+        })
+    }
     // Clear token
     dsController.token = ''
     dsController.loggedUser = {}

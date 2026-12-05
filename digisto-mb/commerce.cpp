@@ -527,8 +527,8 @@ void registerCommerceRoutes(::mb::MantisBase& app)
     router.Post("/fn/staff-login", [](::mb::MbRequest& req, ::mb::MbResponse& res) {
         try {
             const auto body = req.jsonBody();
-            const std::string id = body.value("id", "");
-            const std::string secret = body.value("secret", "");
+            const std::string id = jsonString(body, "id");
+            const std::string secret = jsonString(body, "secret");
             if (id.empty() || secret.empty()) {
                 res.sendJSON(400, {{"message", "Choose a person and enter a PIN or password"}});
                 return;
@@ -538,8 +538,8 @@ void registerCommerceRoutes(::mb::MantisBase& app)
                 res.sendJSON(401, {{"message", "Login failed"}});
                 return;
             }
-            const auto pin = user->value("pin", "");
-            const auto password = user->value("password", "");
+            const auto pin = jsonString(*user, "pin");
+            const auto password = jsonString(*user, "password");
             bool ok = false;
             if (!pin.empty() && secret.size() <= 8) {
                 ok = ::mb::verifyPassword(secret, pin);
@@ -581,6 +581,119 @@ void registerCommerceRoutes(::mb::MantisBase& app)
                 {"reset_password_on_login", false}
             });
             res.sendJSON(200, publicUser(updated));
+        } catch (const std::exception& e) {
+            res.sendJSON(400, {{"message", e.what()}});
+        }
+    }, {::mb::requireEntityAuth("tellers")});
+
+    router.Get("/fn/staff", [](::mb::MbRequest& req, ::mb::MbResponse& res) {
+        if (!allowRoles(req, res, kManageRoles)) {
+            return;
+        }
+        try {
+            ::mb::json items = ::mb::json::array();
+            for (const auto& row : listAll(req.mbApp(), "tellers")) {
+                const bool hasPin = row.contains("pin") && row["pin"].is_string() && !row["pin"].get<std::string>().empty();
+                items.push_back(::mb::json{
+                    {"id", jsonString(row, "id")},
+                    {"name", jsonString(row, "name")},
+                    {"email", jsonString(row, "email")},
+                    {"role", jsonString(row, "role", "cashier")},
+                    {"active", flag(row, "active", true)},
+                    {"has_pin", hasPin}
+                });
+            }
+            res.sendJSON(200, {{"items", items}});
+        } catch (const std::exception& e) {
+            res.sendJSON(400, {{"message", e.what()}});
+        }
+    }, {::mb::requireEntityAuth("tellers")});
+
+    router.Post("/fn/staff-save", [](::mb::MbRequest& req, ::mb::MbResponse& res) {
+        if (!allowRoles(req, res, kManageRoles)) {
+            return;
+        }
+        try {
+            const auto body = req.jsonBody();
+            const std::string id = jsonString(body, "id");
+            const std::string name = jsonString(body, "name");
+            const std::string email = jsonString(body, "email");
+            std::string role = jsonString(body, "role");
+            const std::string password = jsonString(body, "password");
+            const std::string pin = jsonString(body, "pin");
+            const bool active = !body.contains("active") || flag(body, "active", true);
+            const bool knownRole = role == "admin" || role == "manager" || role == "cashier" || role == "stock_manager";
+            if (name.size() < 3 || email.find('@') == std::string::npos || !knownRole) {
+                res.sendJSON(400, {{"message", "Name, email, and a role are required"}});
+                return;
+            }
+            if (!pin.empty() && (pin.size() < 4 || pin.size() > 8)) {
+                res.sendJSON(400, {{"message", "PIN must be 4 to 8 characters"}});
+                return;
+            }
+            ::mb::json saved;
+            if (id.empty()) {
+                if (password.size() < 8) {
+                    res.sendJSON(400, {{"message", "A new person needs a password of 8 characters"}});
+                    return;
+                }
+                saved = req.mbApp().entity("tellers").create({
+                    {"name", name},
+                    {"email", email},
+                    {"password", password},
+                    {"role", role},
+                    {"active", active},
+                    {"reset_password_on_login", false}
+                });
+            } else {
+                ::mb::json patch = {
+                    {"name", name},
+                    {"email", email},
+                    {"role", role},
+                    {"active", active}
+                };
+                if (password.size() >= 8) {
+                    patch["password"] = password;
+                } else if (!password.empty()) {
+                    res.sendJSON(400, {{"message", "A replacement password needs 8 characters"}});
+                    return;
+                }
+                saved = req.mbApp().entity("tellers").update(id, patch);
+            }
+            if (!pin.empty()) {
+                saved = req.mbApp().entity("tellers").update(jsonString(saved, "id"), {{"pin", ::mb::hashPassword(pin)}});
+            }
+            const bool hasPin = saved.contains("pin") && saved["pin"].is_string() && !saved["pin"].get<std::string>().empty();
+            res.sendJSON(200, {
+                {"id", jsonString(saved, "id")},
+                {"name", jsonString(saved, "name")},
+                {"email", jsonString(saved, "email")},
+                {"role", jsonString(saved, "role")},
+                {"active", flag(saved, "active", true)},
+                {"has_pin", hasPin}
+            });
+        } catch (const std::exception& e) {
+            res.sendJSON(400, {{"message", e.what()}});
+        }
+    }, {::mb::requireEntityAuth("tellers")});
+
+    router.Post("/fn/staff-delete", [](::mb::MbRequest& req, ::mb::MbResponse& res) {
+        if (!allowRoles(req, res, kManageRoles)) {
+            return;
+        }
+        try {
+            const auto auth = req.get<::mb::json>("auth", ::mb::json::object());
+            const std::string id = jsonString(req.jsonBody(), "id");
+            if (id.empty()) {
+                res.sendJSON(400, {{"message", "Choose a person to remove"}});
+                return;
+            }
+            if (id == authUserId(auth)) {
+                res.sendJSON(400, {{"message", "You cannot remove your own account"}});
+                return;
+            }
+            req.mbApp().entity("tellers").remove(id);
+            res.sendJSON(200, {{"id", id}});
         } catch (const std::exception& e) {
             res.sendJSON(400, {{"message", e.what()}});
         }

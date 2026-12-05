@@ -200,6 +200,7 @@ Item {
             appendMenu(sideMenu, "sales", qsTr("Books"), IconType.chartBarPopular)
             if (showPeople)
                 appendMenu(sideMenu, "creditors", qsTr("People"), IconType.userDollar)
+            appendMenu(sideMenu, "staff", qsTr("Staff"), IconType.users)
             appendMenu(sideMenuExtras, "settings", qsTr("Admin"), IconType.settings)
         }
 

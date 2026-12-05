@@ -104,6 +104,11 @@ Item {
             appStackLayout.creditorsLoader.active = true
             break
         }
+        case "staff": {
+            appStackLayout.currentIndex = 3
+            appStackLayout.staffLoader.active = true
+            break
+        }
         case "settings": {
             appStackLayout.currentIndex = 5
             appStackLayout.settingsLoader.active = true
