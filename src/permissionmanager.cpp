@@ -15,7 +15,8 @@ PermissionManager::PermissionManager(DsController *dsController, QObject *parent
     const QStringList modules{
         QStringLiteral("organization"), QStringLiteral("user_accounts"),
         QStringLiteral("suppliers"), QStringLiteral("supply"),
-        QStringLiteral("inventory"), QStringLiteral("sales")
+        QStringLiteral("creditors"), QStringLiteral("inventory"),
+        QStringLiteral("sales")
     };
 
     QVariantMap adminModules;
@@ -26,6 +27,7 @@ PermissionManager::PermissionManager(DsController *dsController, QObject *parent
     QVariantMap cashierModules;
     cashierModules.insert(QStringLiteral("organization"), QStringList{QStringLiteral("view")});
     cashierModules.insert(QStringLiteral("inventory"), QStringList{QStringLiteral("view")});
+    cashierModules.insert(QStringLiteral("creditors"), QStringList{QStringLiteral("view")});
     cashierModules.insert(QStringLiteral("sales"),
                           QStringList{QStringLiteral("view"), QStringLiteral("create")});
 
@@ -89,6 +91,10 @@ bool PermissionManager::hasUserAccountsPermission(const QString &action) {
 
 bool PermissionManager::hasSuppliersPermission(const QString &action) {
     return hasPermission("suppliers", action);
+}
+
+bool PermissionManager::hasCreditorsPermission(const QString &action) {
+    return hasPermission("creditors", action);
 }
 
 bool PermissionManager::hasSupplyPermission(const QString &action) {
@@ -187,6 +193,12 @@ void PermissionManager::checkPermissions()
     setCanCreateSuppliers(hasSuppliersPermission("create"));
     setCanUpdateSuppliers(hasSuppliersPermission("update"));
     setCanDeleteSuppliers(hasSuppliersPermission("delete"));
+
+    // Update creditors permissions
+    setCanViewCreditors(hasCreditorsPermission("view"));
+    setCanCreateCreditors(hasCreditorsPermission("create"));
+    setCanUpdateCreditors(hasCreditorsPermission("update"));
+    setCanDeleteCreditors(hasCreditorsPermission("delete"));
 
     // Update sales permissions
     setCanViewSales(hasSalesPermission("view"));
@@ -312,6 +324,58 @@ void PermissionManager::setCanDeleteSuppliers(bool newCanDeleteSuppliers)
         return;
     m_canDeleteSuppliers = newCanDeleteSuppliers;
     emit canDeleteSuppliersChanged();
+}
+
+bool PermissionManager::canViewCreditors() const
+{
+    return m_canViewCreditors;
+}
+
+void PermissionManager::setCanViewCreditors(bool newCanViewCreditors)
+{
+    if (m_canViewCreditors == newCanViewCreditors)
+        return;
+    m_canViewCreditors = newCanViewCreditors;
+    emit canViewCreditorsChanged();
+}
+
+bool PermissionManager::canCreateCreditors() const
+{
+    return m_canCreateCreditors;
+}
+
+void PermissionManager::setCanCreateCreditors(bool newCanCreateCreditors)
+{
+    if (m_canCreateCreditors == newCanCreateCreditors)
+        return;
+    m_canCreateCreditors = newCanCreateCreditors;
+    emit canCreateCreditorsChanged();
+}
+
+bool PermissionManager::canUpdateCreditors() const
+{
+    return m_canUpdateCreditors;
+}
+
+void PermissionManager::setCanUpdateCreditors(bool newCanUpdateCreditors)
+{
+    if (m_canUpdateCreditors == newCanUpdateCreditors)
+        return;
+    m_canUpdateCreditors = newCanUpdateCreditors;
+    emit canUpdateCreditorsChanged();
+}
+
+bool PermissionManager::canDeleteCreditors() const
+{
+    return m_canDeleteCreditors;
+}
+
+void PermissionManager::setCanDeleteCreditors(bool newCanDeleteCreditors)
+{
+    if (m_canDeleteCreditors == newCanDeleteCreditors)
+        return;
+    m_canDeleteCreditors = newCanDeleteCreditors;
+    emit canDeleteCreditorsChanged();
 }
 
 bool PermissionManager::canViewSales() const

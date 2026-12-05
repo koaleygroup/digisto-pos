@@ -17,6 +17,7 @@ Popup {
     closePolicy: Popup.NoAutoClose
 
     property bool submitCheckoutEnabled: false
+    property bool creditPaymentSelected: false
 
     // Passed in Data
     property real totals: 1000
@@ -24,6 +25,11 @@ Popup {
 
     property ListModel availablePaymentMethodsModel: ListModel{}
     property ListModel selectedPaymentMethodsModel: ListModel{}
+
+    // Cached for receipt printing after a successful checkout.
+    property var lastSaleRecord: ({})
+    property var lastSaleProducts: []
+    property var lastSalePayments: ({})
 
     signal checkoutSuccessful()
 
@@ -134,6 +140,7 @@ Popup {
 
                                         root.selectedPaymentMethodsModel.append(payment)
                                         paymentMethodsLV.currentIndex = root.selectedPaymentMethodsModel.count - 1
+                                        paymentMethodsLV.recomputePaydVsTotals()
                                     }
 
                                     else {
@@ -195,6 +202,21 @@ Popup {
                     spacing: Theme.baseSpacing
                     Layout.fillWidth: true
                     Layout.fillHeight: true
+
+                    DsInputSelectorWithSearch {
+                        id: creditorSelector
+                        visible: root.creditPaymentSelected
+                        label: qsTr("Approved Creditor")
+                        mandatory: true
+                        allowMultipleSelection: false
+                        displayFields: ["name", "id_number"]
+                        collection: "creditors"
+                        extraFilter: "approved=true"
+                        searchInput.placeholderText: qsTr("Search approved creditors…")
+                        Layout.fillWidth: true
+                        sortByKey: "name"
+                        sortAsc: true
+                    }
 
                     Item {
                         Layout.fillWidth: true
@@ -309,12 +331,18 @@ Popup {
 
         function onRecomputePaydVsTotals() {
             var payedSum = 0;
+            var hasCredit = false;
 
             for(var j=0; j<root.selectedPaymentMethodsModel.count; j++) {
                 var paymentMethod = root.selectedPaymentMethodsModel.get(j)
                 payedSum += paymentMethod.amount
+                if (paymentMethod.uid === "credit")
+                    hasCredit = true
             }
 
+            root.creditPaymentSelected = hasCredit
+            if (!hasCredit)
+                creditorSelector.dataModel.clear()
             root.submitCheckoutEnabled = root.totals > 0 && payedSum >= root.totals
         }
     }
@@ -358,17 +386,39 @@ Popup {
             return
         }
 
+        var creditPayload = null
+        for(let c=0; c<selectedPaymentMethodsModel.count; c++) {
+            if(selectedPaymentMethodsModel.get(c).uid === "credit"
+                    && selectedPaymentMethodsModel.get(c).amount > 0) {
+                if(creditorSelector.dataModel.count === 0) {
+                    showMessage(qsTr("Credit Error"),
+                                qsTr("Select an approved creditor for the credit payment."))
+                    return
+                }
+                const creditor = creditorSelector.dataModel.get(0)
+                creditPayload = {
+                    creditor_id: creditor.id,
+                    creditor_name: creditor.name || "",
+                    id_number: creditor.id_number || ""
+                }
+                break
+            }
+        }
+
         var payments = {}
         for(let j=0; j<selectedPaymentMethodsModel.count; j++) {
             const paymentObject = selectedPaymentMethodsModel.get(j)
             if(paymentObject.amount > 0) { // Only append if value is non zero
                 // Set the payment uid key to payment object [JSON]
+                const paymentData = (paymentObject.uid === "credit" && creditPayload)
+                        ? creditPayload
+                        : paymentObject.data
                 payments[paymentObject.uid] = {
                     label: paymentObject.label,
                     uid: paymentObject.uid,
                     type: paymentObject.type,
                     amount: paymentObject.amount,
-                    data: paymentObject.data
+                    data: paymentData
                 }
             }
         }
@@ -413,6 +463,14 @@ Popup {
 
 
         if(res.status===200) {
+            lastSaleRecord = (res.data && typeof res.data === "object") ? res.data : {
+                id: (res.data && res.data.id) ? res.data.id : "",
+                totals: root.totals,
+                created: new Date().toISOString()
+            }
+            lastSaleProducts = products
+            lastSalePayments = payments
+
             // If we dont have cash payment, just end the session
             if(cashPayment === 0) {
                 completeCheckoutSession()
@@ -435,12 +493,33 @@ Popup {
         }
     }
 
+    function printPaymentReceipt() {
+        var storeName = (dsController.organization && dsController.organization.name)
+                ? dsController.organization.name
+                : qsTr("Digisto POS")
+        var sale = lastSaleRecord || { totals: root.totals }
+        if (!sale.totals)
+            sale.totals = root.totals
+
+        // Silently ignored when no printer is attached.
+        receiptPrinter.printSaleReceipt(
+                    sale,
+                    lastSaleProducts || [],
+                    lastSalePayments || {},
+                    storeName)
+    }
+
     function completeCheckoutSession() {
+        printPaymentReceipt()
+
         root.checkoutSuccessful()
         dsController.emitOpenCashDrawer()
 
         clearInputs()
         selectedPaymentMethodsModel.clear()
+        lastSaleRecord = {}
+        lastSaleProducts = []
+        lastSalePayments = {}
 
         root.close()
     }
@@ -475,45 +554,27 @@ Popup {
         }
     }
 
-    Component.onCompleted: {
+    function reloadAvailablePaymentMethods() {
         availablePaymentMethodsModel.clear()
-
-        availablePaymentMethodsModel.append({
-                                       image: "qrc:/assets/imgs/payments/1.jpg",
-                                       label: "Cash",
-                                       uid: "cash"
-                                   })
-
-        availablePaymentMethodsModel.append({
-                                       image: "qrc:/assets/imgs/payments/2.jpg",
-                                       label: "M-Pesa",
-                                       uid: "mpesa"
-                                   })
-
-        // availablePaymentMethodsModel.append({
-        //                                image: "qrc:/assets/imgs/payments/3.png",
-        //                                label: "On Credit",
-        //                                uid: "credit"
-        //                            })
-
-        // availablePaymentMethodsModel.append({
-        //                                image: "qrc:/assets/imgs/payments/4.png",
-        //                                label: "PDQ (Card)",
-        //                                uid: "pdq"
-        //                            })
-
-        // availablePaymentMethodsModel.append({
-        //                                image: "qrc:/assets/imgs/payments/5.png",
-        //                                label: "Cheque",
-        //                                uid: "cheque"
-        //                            })
-
+        var methods = globalModels.allowedPaymentMethods()
+        for (var i = 0; i < methods.length; i++) {
+            availablePaymentMethodsModel.append({
+                image: methods[i].image,
+                label: methods[i].label,
+                uid: methods[i].uid
+            })
+        }
     }
+
+    Component.onCompleted: reloadAvailablePaymentMethods()
 
     onOpened: {
         // Clear fields
         clearInputs()
         selectedPaymentMethodsModel.clear()
+        creditorSelector.dataModel.clear()
+        creditPaymentSelected = false
+        reloadAvailablePaymentMethods()
 
         // Update flags
         paymentMethodsLV.recomputePaydVsTotals()

@@ -14,6 +14,7 @@ DsPage {
     property string currentSettingsLabel: qsTr("General")
     property var settingsModel: [
         { label: qsTr("General"), icon: IconType.alignCenter },
+        { label: qsTr("Payments"), icon: IconType.creditCard },
         { label: qsTr("Account"), icon: IconType.userCircle }
     ]
 
@@ -127,6 +128,10 @@ DsPage {
 
         // Push new stack item
         switch(title) {
+        case qsTr("Payments"): {
+            settingsv.push("qrc:/ui/views/settings/DsPaymentsSettings.qml", StackView.Immediate)
+            return
+        }
         case qsTr("Account"): {
             settingsv.push("qrc:/ui/views/settings/DsAccountSettings.qml", StackView.Immediate)
             return

@@ -9,6 +9,7 @@
 #include "requests.h"
 #include "permissionmanager.h"
 #include "singleinstanceguard.h"
+#include "receiptprinter.h"
 #include "globals.h"
 
 int main(int argc, char *argv[])
@@ -34,11 +35,13 @@ int main(int argc, char *argv[])
     // Create the dscontroller instance
     DsController dsController;
     PermissionManager pMan{&dsController, &dsController};
+    ReceiptPrinter receiptPrinter;
     QQmlApplicationEngine engine;
 
     // Register dscontroller to QML
     engine.rootContext()->setContextProperty("dsController", &dsController);
     engine.rootContext()->setContextProperty("dsPermissionManager", &pMan);
+    engine.rootContext()->setContextProperty("receiptPrinter", &receiptPrinter);
 
     qmlRegisterType<Requests>("app.digisto.modules", 1, 0, "Requests");
     // qmlRegisterSingletonType(QUrl("qrc:/app/digisto/modules/Theme.qml"), "app.digisto.modules", 1, 0, "Theme");

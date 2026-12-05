@@ -111,6 +111,12 @@ Item {
                         break;
                     }
 
+                    case "creditors": {
+                        appStackLayout.currentIndex=7;
+                        appStackLayout.creditorsLoader.active=true;
+                        break;
+                    }
+
                     case "settings": {
                         appStackLayout.currentIndex=5;
                         appStackLayout.settingsLoader.active=true;

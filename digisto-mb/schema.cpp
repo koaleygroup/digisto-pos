@@ -167,6 +167,54 @@ void ensureSuppliers(::mb::MantisBase& app)
     createIfMissing(app, schema);
 }
 
+void ensureCreditors(::mb::MantisBase& app)
+{
+    ::mb::MbEntitySchema schema(app, "creditors", "base");
+    schema.setHasApi(true);
+    schema.setListRule(authTellersRule());
+    schema.setGetRule(authTellersRule());
+    schema.setAddRule(authTellersRule());
+    schema.setUpdateRule(authTellersRule());
+    schema.setDeleteRule(authTellersRule());
+
+    schema.addField(::mb::MbEntitySchemaField("name", "string").setRequired(true));
+    schema.addField(::mb::MbEntitySchemaField("email", "string"));
+    schema.addField(::mb::MbEntitySchemaField("mobile", "json"));
+    schema.addField(::mb::MbEntitySchemaField("id_number", "string"));
+    schema.addField(::mb::MbEntitySchemaField("notes", "string"));
+    schema.addField(::mb::MbEntitySchemaField("approved", "bool"));
+    schema.addField(::mb::MbEntitySchemaField("balance", "double"));
+    schema.addField(::mb::MbEntitySchemaField("organization", "string"));
+
+    createIfMissing(app, schema);
+}
+
+void ensureCreditPayments(::mb::MantisBase& app)
+{
+    // Ledger of credit sales and repayments for audit trails.
+    // entry_type: sale_credit | repayment | adjustment
+    ::mb::MbEntitySchema schema(app, "credit_payments", "base");
+    schema.setHasApi(true);
+    schema.setListRule(authTellersRule());
+    schema.setGetRule(authTellersRule());
+    schema.setAddRule(authTellersRule());
+    schema.setUpdateRule(authTellersRule());
+    schema.setDeleteRule(authTellersRule());
+
+    schema.addField(::mb::MbEntitySchemaField("creditor_id", "string").setRequired(true));
+    schema.addField(::mb::MbEntitySchemaField("creditor_name", "string"));
+    schema.addField(::mb::MbEntitySchemaField("sales_id", "string"));
+    schema.addField(::mb::MbEntitySchemaField("entry_type", "string").setRequired(true));
+    schema.addField(::mb::MbEntitySchemaField("amount", "double").setRequired(true));
+    schema.addField(::mb::MbEntitySchemaField("payment_method", "string"));
+    schema.addField(::mb::MbEntitySchemaField("balance_after", "double"));
+    schema.addField(::mb::MbEntitySchemaField("teller", "string"));
+    schema.addField(::mb::MbEntitySchemaField("notes", "string"));
+    schema.addField(::mb::MbEntitySchemaField("organization", "string"));
+
+    createIfMissing(app, schema);
+}
+
 void dropBrokenSalesView(::mb::MantisBase& app)
 {
     // Older bootstraps could create a sales_view row without `fields`, which
@@ -208,6 +256,8 @@ void ensureDigistoSchema(::mb::MantisBase& app)
     ensureSaleItems(app);
     ensureSupply(app);
     ensureSuppliers(app);
+    ensureCreditors(app);
+    ensureCreditPayments(app);
     dropBrokenSalesView(app);
 }
 

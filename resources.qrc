@@ -23,6 +23,10 @@
         <file>ui/views/InventoryPage.qml</file>
         <file>ui/views/TellerPage.qml</file>
         <file>ui/views/SalesPage.qml</file>
+        <file>ui/views/CreditorsPage.qml</file>
+        <file>ui/popups/DsNewCreditorPopup.qml</file>
+        <file>ui/popups/DsCreditRepayPopup.qml</file>
+        <file>ui/popups/DsCreditorAuditDrawer.qml</file>
         <file>ui/controls/DsSearchInput.qml</file>
         <file>ui/controls/DsCheckBox.qml</file>
         <file>ui/controls/DsSideBar.qml</file>
@@ -77,6 +81,7 @@
         <file>ui/controls/DsCard.qml</file>
         <file>ui/controls/DsSettingsStackPage.qml</file>
         <file>ui/views/settings/DsGeneralSettings.qml</file>
+        <file>ui/views/settings/DsPaymentsSettings.qml</file>
         <file>ui/views/settings/DsAccountSettings.qml</file>
         <file>ui/controls/DsSwitch.qml</file>
         <file>ui/views/NotificationPage.qml</file>

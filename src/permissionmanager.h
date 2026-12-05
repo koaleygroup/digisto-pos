@@ -48,6 +48,14 @@ public:
     Q_PROPERTY(bool canDeleteSuppliers READ canDeleteSuppliers WRITE setCanDeleteSuppliers NOTIFY canDeleteSuppliersChanged FINAL)
 
     // ------------------------------------------------------------------------------ //
+    // Creditors permissions
+    // ------------------------------------------------------------------------------ //
+    Q_PROPERTY(bool canViewCreditors READ canViewCreditors WRITE setCanViewCreditors NOTIFY canViewCreditorsChanged FINAL)
+    Q_PROPERTY(bool canCreateCreditors READ canCreateCreditors WRITE setCanCreateCreditors NOTIFY canCreateCreditorsChanged FINAL)
+    Q_PROPERTY(bool canUpdateCreditors READ canUpdateCreditors WRITE setCanUpdateCreditors NOTIFY canUpdateCreditorsChanged FINAL)
+    Q_PROPERTY(bool canDeleteCreditors READ canDeleteCreditors WRITE setCanDeleteCreditors NOTIFY canDeleteCreditorsChanged FINAL)
+
+    // ------------------------------------------------------------------------------ //
     // Sales properties
     // ------------------------------------------------------------------------------ //
     Q_PROPERTY(bool canViewSales READ canViewSales WRITE setCanViewSales NOTIFY canViewSalesChanged FINAL)
@@ -79,6 +87,7 @@ public:
     Q_INVOKABLE bool hasOrganizationPermission(const QString &action);
     Q_INVOKABLE bool hasUserAccountsPermission(const QString &action);
     Q_INVOKABLE bool hasSuppliersPermission(const QString &action);
+    Q_INVOKABLE bool hasCreditorsPermission(const QString &action);
     Q_INVOKABLE bool hasSupplyPermission(const QString &action);
     Q_INVOKABLE bool hasInventoryPermission(const QString &action);
     Q_INVOKABLE bool hasSalesPermission(const QString &action);
@@ -121,6 +130,18 @@ public:
 
     bool canDeleteSuppliers() const;
     void setCanDeleteSuppliers(bool newCanDeleteSuppliers);
+
+    bool canViewCreditors() const;
+    void setCanViewCreditors(bool newCanViewCreditors);
+
+    bool canCreateCreditors() const;
+    void setCanCreateCreditors(bool newCanCreateCreditors);
+
+    bool canUpdateCreditors() const;
+    void setCanUpdateCreditors(bool newCanUpdateCreditors);
+
+    bool canDeleteCreditors() const;
+    void setCanDeleteCreditors(bool newCanDeleteCreditors);
 
     bool canViewSales() const;
     void setCanViewSales(bool newCanViewSales);
@@ -180,6 +201,11 @@ signals:
     void canUpdateSuppliersChanged();
     void canDeleteSuppliersChanged();
 
+    void canViewCreditorsChanged();
+    void canCreateCreditorsChanged();
+    void canUpdateCreditorsChanged();
+    void canDeleteCreditorsChanged();
+
     void canViewSalesChanged();
     void canCreateSalesChanged();
     void canUpdateSalesChanged();
@@ -233,6 +259,11 @@ private:
     bool m_canCreateSuppliers;
     bool m_canUpdateSuppliers;
     bool m_canDeleteSuppliers;
+
+    bool m_canViewCreditors;
+    bool m_canCreateCreditors;
+    bool m_canUpdateCreditors;
+    bool m_canDeleteCreditors;
 
     bool m_canViewSales;
     bool m_canCreateSales;

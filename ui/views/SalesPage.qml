@@ -22,6 +22,10 @@ DsPage {
     // Page properties
     property string salesDateRange: qsTr("Today")
     property ListModel datamodel: ListModel{}
+    property real periodCashTotal: 0
+    property real periodCreditTotal: 0
+    property real periodOtherTotal: 0
+    property real periodGrandTotal: 0
 
     ColumnLayout {
         anchors.fill: parent
@@ -123,6 +127,50 @@ DsPage {
                 id: durationSelector
                 enabled: !getsalesrequest.running
                 model: ["Today", "This Week", "Last 7 Days", "Last Week", "This Month", "This Year", "Custom"]
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.leftMargin: Theme.baseSpacing
+            Layout.rightMargin: Theme.baseSpacing
+            spacing: Theme.smSpacing
+
+            DsLabel {
+                text: qsTr("Summary — Total: %1 %2")
+                        .arg(orgCurrency.symbol)
+                        .arg(Utils.commafy(periodGrandTotal))
+                color: Theme.txtPrimaryColor
+                fontSize: Theme.baseFontSize
+                Layout.alignment: Qt.AlignVCenter
+            }
+
+            DsLabel {
+                text: qsTr("Cash: %1 %2")
+                        .arg(orgCurrency.symbol)
+                        .arg(Utils.commafy(periodCashTotal))
+                color: Theme.txtHintColor
+                fontSize: Theme.smFontSize
+                Layout.alignment: Qt.AlignVCenter
+            }
+
+            DsLabel {
+                text: qsTr("Credit: %1 %2")
+                        .arg(orgCurrency.symbol)
+                        .arg(Utils.commafy(periodCreditTotal))
+                color: periodCreditTotal > 0 ? Theme.warningColor : Theme.txtHintColor
+                fontSize: Theme.smFontSize
+                Layout.alignment: Qt.AlignVCenter
+            }
+
+            DsLabel {
+                text: qsTr("Other: %1 %2")
+                        .arg(orgCurrency.symbol)
+                        .arg(Utils.commafy(periodOtherTotal))
+                color: Theme.txtHintColor
+                fontSize: Theme.smFontSize
+                Layout.alignment: Qt.AlignVCenter
+                Layout.fillWidth: true
             }
         }
 
@@ -270,9 +318,17 @@ DsPage {
         ListElement {
             title: qsTr("Payments")
             sortable: true
-            width: 300
+            width: 220
             flex: 1
             value: "payments_label"
+        }
+
+        ListElement {
+            title: qsTr("Credit")
+            sortable: false
+            width: 140
+            flex: 1
+            value: "credit_label"
         }
     }
 
@@ -350,6 +406,10 @@ DsPage {
             var items = data.items || [];
 
             datamodel.clear()   // Clear model
+            periodCashTotal = 0
+            periodCreditTotal = 0
+            periodOtherTotal = 0
+            periodGrandTotal = 0
 
             try {
                 items.forEach(
@@ -357,21 +417,45 @@ DsPage {
                                 p.created =  Qt.formatDateTime(new Date(p.created), 'ddd MMM d, yyyy hh:mm AP');
 
                                 var payments_methods = []
+                                var creditAmount = 0
+                                var cashAmount = 0
+                                var otherAmount = 0
 
                                 // Some embedded keys may be null, handle that situation
                                 const keys = p.payments ? Object.keys(p.payments) : []
                                 for(var i=0; i<keys.length; i++) {
-                                    var a = p.payments[keys[i]]  // Maybe NULL
-                                    const amount =  (a && a.amount) ? a.amount : 0
+                                    var key = keys[i]
+                                    var a = p.payments[key]  // Maybe NULL
+                                    const amount =  (a && a.amount) ? Number(a.amount) : 0
                                     if(amount > 0) {
-                                        var q = p.payments[keys[i]]
-                                        q = (q && q.label) ? q.label : qsTr("<?>")
-                                        payments_methods.push(q.toString())
+                                        var q = p.payments[key]
+                                        var label = (q && q.label) ? q.label : qsTr("<?>")
+                                        if (key === "credit") {
+                                            creditAmount += amount
+                                            var creditorName = (q && q.data && q.data.creditor_name)
+                                                    ? q.data.creditor_name : ""
+                                            label = creditorName
+                                                    ? (qsTr("Credit") + " (" + creditorName + ")")
+                                                    : qsTr("Credit")
+                                        } else if (key === "cash") {
+                                            cashAmount += amount
+                                        } else {
+                                            otherAmount += amount
+                                        }
+                                        payments_methods.push(label.toString())
                                     }
                                 }
 
+                                periodCashTotal += cashAmount
+                                periodCreditTotal += creditAmount
+                                periodOtherTotal += otherAmount
+                                periodGrandTotal += Number(p.totals || 0)
+
                                 var payment_lbl = payments_methods.length === 0 ? "--" : payments_methods.join(', ')
                                 p["payments_label"] = payment_lbl
+                                p["credit_label"] = creditAmount > 0
+                                        ? (orgCurrency.symbol + " " + Utils.commafy(creditAmount))
+                                        : "--"
                                 items[index] = p
                                 datamodel.append(items[index])
                             });

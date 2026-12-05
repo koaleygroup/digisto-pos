@@ -3,6 +3,8 @@
 #include <QDateTime>
 #include <QString>
 
+#include <algorithm>
+
 #include <mantisbase/mantisbase.h>
 #include <mantisbase/core/http.h>
 #include <mantisbase/core/middlewares.h>
@@ -71,11 +73,43 @@ void registerDigistoRoutes(::mb::MantisBase& app)
         const std::string org = authOrg(auth);
         const std::string tellerId = authUserId(auth);
         const auto products = body.value("products", ::mb::json::array());
+        const auto payments = body.value("payments", ::mb::json::object());
         const double totals = body.value("totals", 0.0);
+
+        // Validate credit payment against an approved creditor before creating the sale.
+        std::string creditCreditorId;
+        std::string creditCreditorName;
+        double creditAmount = 0.0;
+        if (payments.contains("credit") && payments["credit"].is_object()) {
+            const auto& creditPay = payments["credit"];
+            creditAmount = creditPay.value("amount", 0.0);
+            if (creditAmount > 0.0) {
+                const auto data = creditPay.value("data", ::mb::json::object());
+                creditCreditorId = data.value("creditor_id", "");
+                creditCreditorName = data.value("creditor_name", "");
+                if (creditCreditorId.empty()) {
+                    res.sendJSON(400, {{"message", "Credit payment requires an approved creditor"}});
+                    return;
+                }
+
+                const auto creditor = req.mbApp().entity("creditors").read(creditCreditorId);
+                if (!creditor.has_value()) {
+                    res.sendJSON(400, {{"message", "Selected creditor was not found"}});
+                    return;
+                }
+                if (!creditor.value().value("approved", false)) {
+                    res.sendJSON(400, {{"message", "Creditor is not approved for credit sales"}});
+                    return;
+                }
+                if (creditCreditorName.empty()) {
+                    creditCreditorName = creditor.value().value("name", "");
+                }
+            }
+        }
 
         auto salesData = ::mb::json{
             {"totals", totals},
-            {"payments", body.value("payments", ::mb::json::object())},
+            {"payments", payments},
             {"teller", tellerId},
             {"discount", 0},
             {"profit", 0}
@@ -111,7 +145,126 @@ void registerDigistoRoutes(::mb::MantisBase& app)
             req.mbApp().entity("product").update(productId, {{"stock", stock - qty}});
         }
 
+        // Record credit ledger entry and bump outstanding balance.
+        if (creditAmount > 0.0 && !creditCreditorId.empty()) {
+            const auto creditor = req.mbApp().entity("creditors").read(creditCreditorId);
+            const double previousBalance = creditor.has_value()
+                    ? creditor.value().value("balance", 0.0)
+                    : 0.0;
+            const double balanceAfter = previousBalance + creditAmount;
+
+            auto ledger = ::mb::json{
+                {"creditor_id", creditCreditorId},
+                {"creditor_name", creditCreditorName},
+                {"sales_id", salesRecord.value("id", "")},
+                {"entry_type", "sale_credit"},
+                {"amount", creditAmount},
+                {"payment_method", "credit"},
+                {"balance_after", balanceAfter},
+                {"teller", tellerId},
+                {"notes", "Sale on credit"}
+            };
+            if (!org.empty()) {
+                ledger["organization"] = org;
+            }
+            req.mbApp().entity("credit_payments").create(ledger);
+            req.mbApp().entity("creditors").update(creditCreditorId, {{"balance", balanceAfter}});
+        }
+
         res.sendJSON(200, salesRecord);
+    }, {::mb::requireEntityAuth("tellers")});
+
+    // Record a repayment against a creditor's outstanding balance.
+    router.Post("/fn/credit-repay", [](::mb::MbRequest& req, ::mb::MbResponse& res) {
+        const auto body = req.jsonBody();
+        const auto auth = req.get<::mb::json>("auth", ::mb::json::object());
+        const std::string org = authOrg(auth);
+        const std::string tellerId = authUserId(auth);
+        const std::string creditorId = body.value("creditor_id", "");
+        const double amount = body.value("amount", 0.0);
+        const std::string paymentMethod = body.value("payment_method", "cash");
+        const std::string notes = body.value("notes", "");
+
+        if (creditorId.empty() || amount <= 0.0) {
+            res.sendJSON(400, {{"message", "creditor_id and a positive amount are required"}});
+            return;
+        }
+
+        const auto creditor = req.mbApp().entity("creditors").read(creditorId);
+        if (!creditor.has_value()) {
+            res.sendJSON(404, {{"message", "Creditor not found"}});
+            return;
+        }
+
+        const double previousBalance = creditor.value().value("balance", 0.0);
+        if (amount > previousBalance + 0.0001) {
+            res.sendJSON(400, {{"message", "Repayment exceeds outstanding balance"}});
+            return;
+        }
+
+        const double balanceAfter = previousBalance - amount;
+        auto ledger = ::mb::json{
+            {"creditor_id", creditorId},
+            {"creditor_name", creditor.value().value("name", "")},
+            {"sales_id", ""},
+            {"entry_type", "repayment"},
+            {"amount", amount},
+            {"payment_method", paymentMethod},
+            {"balance_after", balanceAfter},
+            {"teller", tellerId},
+            {"notes", notes.empty() ? "Credit repayment" : notes}
+        };
+        if (!org.empty()) {
+            ledger["organization"] = org;
+        }
+
+        const auto paymentRecord = req.mbApp().entity("credit_payments").create(ledger);
+        req.mbApp().entity("creditors").update(creditorId, {{"balance", balanceAfter}});
+
+        res.sendJSON(200, {
+            {"message", "Repayment recorded"},
+            {"data", paymentRecord},
+            {"balance", balanceAfter}
+        });
+    }, {::mb::requireEntityAuth("tellers")});
+
+    // Full payment flow / audit trail for one creditor (oldest first).
+    router.Get("/fn/credit-audit", [](::mb::MbRequest& req, ::mb::MbResponse& res) {
+        const auto auth = req.get<::mb::json>("auth", ::mb::json::object());
+        const std::string org = authOrg(auth);
+        const std::string creditorId = req.queryParamValue("creditor_id");
+        if (creditorId.empty()) {
+            res.sendJSON(400, {{"message", "creditor_id is required"}});
+            return;
+        }
+
+        const auto creditor = req.mbApp().entity("creditors").read(creditorId);
+        if (!creditor.has_value()) {
+            res.sendJSON(404, {{"message", "Creditor not found"}});
+            return;
+        }
+
+        auto rows = req.mbApp().entity("credit_payments").list();
+        ::mb::json items = ::mb::json::array();
+        for (const auto& row : rows) {
+            if (row.value("creditor_id", "") != creditorId) {
+                continue;
+            }
+            if (!org.empty() && row.value("organization", "") != org) {
+                continue;
+            }
+            items.push_back(row);
+        }
+
+        std::sort(items.begin(), items.end(), [](const ::mb::json& a, const ::mb::json& b) {
+            return a.value("created", "") < b.value("created", "");
+        });
+
+        res.sendJSON(200, {
+            {"creditor", creditor.value()},
+            {"items", items},
+            {"balance", creditor.value().value("balance", 0.0)}
+        });
     }, {::mb::requireEntityAuth("tellers")});
 
     router.Post("/fn/create-supply", [](::mb::MbRequest& req, ::mb::MbResponse& res) {

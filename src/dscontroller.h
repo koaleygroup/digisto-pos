@@ -78,6 +78,10 @@ public:
     Q_INVOKABLE QString toBase64(const QString &data);
     Q_INVOKABLE QString fromBase64(const QString &base64Data);
 
+    // Allowed payment mode UIDs (local + organization.settings.payment_modes)
+    Q_INVOKABLE QStringList allowedPaymentModeIds() const;
+    Q_INVOKABLE void setAllowedPaymentModeIds(const QStringList &ids);
+
     QString baseUrl() const;
     void setBaseUrl(const QString &newBaseUrl);
 

@@ -1,5 +1,6 @@
 #include "dscontroller.h"
 #include <QIcon>
+#include <QJsonArray>
 #include <QStandardPaths>
 #include "qaesencryption.h"
 #include "globals.h"
@@ -235,6 +236,86 @@ QString DsController::fromBase64(const QString &base64Data)
 {
     QByteArray data = QByteArray::fromBase64(base64Data.toUtf8());
     return QString(data);
+}
+
+QStringList DsController::allowedPaymentModeIds() const
+{
+    // Prefer organization settings when present.
+    const QVariantMap orgSettings = m_organization.value(QStringLiteral("settings")).toMap();
+    if (orgSettings.contains(QStringLiteral("payment_modes"))) {
+        const QVariant modesVar = orgSettings.value(QStringLiteral("payment_modes"));
+        QStringList fromOrg;
+        if (modesVar.metaType().id() == QMetaType::QStringList) {
+            fromOrg = modesVar.toStringList();
+        } else if (modesVar.canConvert<QVariantList>()) {
+            for (const QVariant &v : modesVar.toList()) {
+                const QString id = v.toString().trimmed();
+                if (!id.isEmpty()) {
+                    fromOrg << id;
+                }
+            }
+        }
+        if (!fromOrg.isEmpty()) {
+            return fromOrg;
+        }
+    }
+
+    const QVariant raw = const_cast<DsController*>(this)->getValue(
+        QStringLiteral("paymentModes"), QStringLiteral("string"));
+    if (!raw.isNull()) {
+        const QJsonDocument doc = QJsonDocument::fromJson(raw.toString().toUtf8());
+        if (doc.isArray()) {
+            QStringList fromLocal;
+            for (const QJsonValue &v : doc.array()) {
+                const QString id = v.toString().trimmed();
+                if (!id.isEmpty()) {
+                    fromLocal << id;
+                }
+            }
+            if (!fromLocal.isEmpty()) {
+                return fromLocal;
+            }
+        }
+    }
+
+    // Defaults: Cash first, then common POS methods.
+    return {
+        QStringLiteral("cash"),
+        QStringLiteral("mpesa"),
+        QStringLiteral("card"),
+        QStringLiteral("cheque"),
+        QStringLiteral("credit")
+    };
+}
+
+void DsController::setAllowedPaymentModeIds(const QStringList &ids)
+{
+    QStringList cleaned;
+    cleaned.reserve(ids.size());
+    for (const QString &id : ids) {
+        const QString trimmed = id.trimmed();
+        if (!trimmed.isEmpty() && !cleaned.contains(trimmed)) {
+            cleaned << trimmed;
+        }
+    }
+    if (cleaned.isEmpty()) {
+        cleaned << QStringLiteral("cash");
+    }
+
+    const QByteArray json = QJsonDocument(QJsonArray::fromStringList(cleaned)).toJson(QJsonDocument::Compact);
+    setValue(QStringLiteral("paymentModes"), QStringLiteral("string"), QString::fromUtf8(json));
+
+    // Keep organization.settings in sync when an org is loaded.
+    if (!m_organization.isEmpty()) {
+        QVariantMap settings = m_organization.value(QStringLiteral("settings")).toMap();
+        QVariantList modes;
+        for (const QString &id : cleaned) {
+            modes << id;
+        }
+        settings.insert(QStringLiteral("payment_modes"), modes);
+        m_organization.insert(QStringLiteral("settings"), settings);
+        emit organizationChanged();
+    }
 }
 
 QString DsController::baseUrl() const

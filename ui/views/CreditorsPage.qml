@@ -1,0 +1,392 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import app.digisto.modules
+
+import "../controls"
+import "../popups"
+
+DsPage {
+    id: root
+    title: ""
+    headerShown: false
+
+    property int activeTab: 0
+    property real pageNo: 1
+    property real totalPages: 0
+    property real totalItems: 0
+    property real itemsPerPage: 100
+    property string sortByKey: "name"
+    property bool sortAsc: true
+    property ListModel datamodel: ListModel {}
+
+    ColumnLayout {
+        anchors.fill: parent
+        spacing: Theme.smSpacing
+
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.preferredHeight: Theme.lgBtnHeight
+            Layout.leftMargin: Theme.baseSpacing
+            Layout.rightMargin: Theme.baseSpacing
+            Layout.topMargin: Theme.smSpacing
+            spacing: Theme.smSpacing
+
+            DsLabel {
+                fontSize: Theme.h1
+                color: Theme.txtHintColor
+                text: qsTr("Creditors")
+                Layout.alignment: Qt.AlignVCenter
+            }
+
+            DsLabel {
+                fontSize: Theme.h1
+                color: Theme.txtHintColor
+                text: qsTr("/")
+                Layout.alignment: Qt.AlignVCenter
+            }
+
+            DsLabel {
+                fontSize: Theme.h2
+                color: Theme.txtPrimaryColor
+                text: activeTab === 0 ? qsTr("Approved Accounts") : qsTr("Credit Payments")
+                Layout.alignment: Qt.AlignVCenter
+            }
+
+            DsIconButton {
+                enabled: !listrequest.running
+                iconType: IconType.reload
+                textColor: Theme.txtPrimaryColor
+                bgColor: "transparent"
+                bgHover: withOpacity(Theme.baseAlt1Color, 0.8)
+                bgDown: withOpacity(Theme.baseAlt1Color, 0.6)
+                radius: height/2
+                Layout.alignment: Qt.AlignVCenter
+                onClicked: reloadCurrent()
+            }
+
+            Item { Layout.fillWidth: true; height: 1 }
+
+            DsButton {
+                visible: activeTab === 0
+                enabled: dsPermissionManager.canCreateCreditors
+                iconType: IconType.playlistAdd
+                text: qsTr("New Creditor")
+                onClicked: newcreditorpopup.open()
+            }
+        }
+
+        Row {
+            Layout.leftMargin: Theme.baseSpacing
+            spacing: Theme.xsSpacing
+
+            DsTabButton {
+                text: qsTr("Creditors")
+                iconType: IconType.users
+                active: activeTab === 0
+                onClicked: {
+                    activeTab = 0
+                    pageNo = 1
+                    sortByKey = "name"
+                    sortAsc = true
+                    reloadCurrent()
+                }
+            }
+
+            DsTabButton {
+                text: qsTr("Credit Payments")
+                iconType: IconType.receiptDollar
+                active: activeTab === 1
+                onClicked: {
+                    activeTab = 1
+                    pageNo = 1
+                    sortByKey = "created"
+                    sortAsc = false
+                    reloadCurrent()
+                }
+            }
+        }
+
+        DsSearchInputNoPopup {
+            id: searchInput
+            busy: listrequest.running
+            placeHolderText: activeTab === 0
+                             ? qsTr("Search creditors by name, mobile, or ID…")
+                             : qsTr("Search payments by creditor or sale…")
+            Layout.preferredHeight: Theme.lgBtnHeight
+            Layout.fillWidth: true
+            Layout.leftMargin: Theme.baseSpacing
+            Layout.rightMargin: Theme.baseSpacing
+            onAccepted: {
+                pageNo = 1
+                reloadCurrent()
+            }
+        }
+
+        DsTable {
+            id: table
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            headerModel: activeTab === 0 ? creditorsHeader : paymentsHeader
+            dataModel: datamodel
+            busy: listrequest.running
+            pageNo: root.pageNo - 1
+            itemsPerPage: root.itemsPerPage
+            accessAllowed: dsPermissionManager.canViewCreditors
+
+            onSortBy: function(key) {
+                if (key === sortByKey)
+                    sortAsc = !sortAsc
+                else
+                    sortAsc = true
+                sortByKey = key
+                reloadCurrent()
+            }
+
+            onCurrentIndexChanged: {
+                if (currentIndex < 0)
+                    return
+                var row = datamodel.get(currentIndex)
+                if (activeTab === 0) {
+                    auditDrawer.creditor = row
+                    auditDrawer.open()
+                } else if (row.creditor_id) {
+                    auditDrawer.creditor = {
+                        id: row.creditor_id,
+                        name: row.creditor_name,
+                        balance: row.balance_after
+                    }
+                    auditDrawer.open()
+                }
+            }
+        }
+
+        Item {
+            Layout.fillWidth: true
+            Layout.preferredHeight: Theme.btnHeight
+            Layout.bottomMargin: Theme.baseSpacing
+
+            DsBusyIndicator {
+                width: Theme.btnHeight
+                height: Theme.btnHeight
+                running: listrequest.running
+                visible: running
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.left: parent.left
+                anchors.leftMargin: Theme.baseSpacing
+            }
+
+            Row {
+                spacing: Theme.btnRadius
+                anchors.right: parent.right
+                anchors.rightMargin: Theme.baseSpacing
+
+                DsLabel {
+                    text: qsTr("Total Items  ") + `${totalItems}  `
+                    color: Theme.txtHintColor
+                    fontSize: Theme.smFontSize
+                    anchors.verticalCenter: parent.verticalCenter
+                }
+
+                DsIconButton {
+                    enabled: pageNo > 1 && !listrequest.running
+                    iconType: IconType.arrowLeft
+                    textColor: Theme.txtPrimaryColor
+                    bgColor: "transparent"
+                    bgHover: withOpacity(Theme.baseAlt1Color, 0.8)
+                    bgDown: withOpacity(Theme.baseAlt1Color, 0.6)
+                    onClicked: {
+                        pageNo -= 1
+                        reloadCurrent()
+                    }
+                }
+
+                DsLabel {
+                    text: `${pageNo} / ${Math.max(totalPages, 1)}`
+                    color: Theme.txtHintColor
+                    fontSize: Theme.smFontSize
+                    anchors.verticalCenter: parent.verticalCenter
+                }
+
+                DsIconButton {
+                    enabled: pageNo < totalPages && !listrequest.running
+                    iconType: IconType.arrowRight
+                    textColor: Theme.txtPrimaryColor
+                    bgColor: "transparent"
+                    bgHover: withOpacity(Theme.baseAlt1Color, 0.8)
+                    bgDown: withOpacity(Theme.baseAlt1Color, 0.6)
+                    onClicked: {
+                        pageNo += 1
+                        reloadCurrent()
+                    }
+                }
+            }
+        }
+    }
+
+    ListModel {
+        id: creditorsHeader
+        ListElement { title: qsTr("Name"); sortable: true; width: 220; flex: 2; value: "name" }
+        ListElement { title: qsTr("ID No."); sortable: true; width: 140; flex: 1; value: "id_number" }
+        ListElement { title: qsTr("Mobile"); sortable: false; width: 160; flex: 1; value: "mobile_label" }
+        ListElement { title: qsTr("Approved"); sortable: true; width: 110; flex: 1; value: "approved_label" }
+        ListElement { title: qsTr("Balance"); sortable: true; width: 140; flex: 1; value: "balance_label" }
+    }
+
+    ListModel {
+        id: paymentsHeader
+        ListElement { title: qsTr("When"); sortable: true; width: 180; flex: 1; value: "created_label" }
+        ListElement { title: qsTr("Creditor"); sortable: true; width: 180; flex: 2; value: "creditor_name" }
+        ListElement { title: qsTr("Type"); sortable: true; width: 130; flex: 1; value: "entry_type_label" }
+        ListElement { title: qsTr("Amount"); sortable: true; width: 130; flex: 1; value: "amount_label" }
+        ListElement { title: qsTr("Balance After"); sortable: false; width: 140; flex: 1; value: "balance_after_label" }
+        ListElement { title: qsTr("Method"); sortable: false; width: 110; flex: 1; value: "payment_method" }
+    }
+
+    DsNewCreditorPopup {
+        id: newcreditorpopup
+        onCreditorAdded: reloadCurrent()
+    }
+
+    DsCreditRepayPopup {
+        id: repaypopup
+        onRepaid: {
+            reloadCurrent()
+            if (auditDrawer.opened)
+                auditDrawer.loadAudit()
+        }
+    }
+
+    DsCreditorAuditDrawer {
+        id: auditDrawer
+        onClosed: table.currentIndex = -1
+        onRequestRepayment: function(c) {
+            repaypopup.creditor = c
+            repaypopup.open()
+        }
+    }
+
+    Requests {
+        id: listrequest
+        token: dsController.token
+        baseUrl: dsController.baseUrl
+    }
+
+    function formatMobile(mobile) {
+        if (!mobile)
+            return "--"
+        if (typeof mobile === "object")
+            return ((mobile.dial_code || "") + " " + (mobile.number || "")).trim() || "--"
+        return String(mobile)
+    }
+
+    function entryTypeLabel(type) {
+        switch (type) {
+        case "sale_credit": return qsTr("Sale on credit")
+        case "repayment": return qsTr("Repayment")
+        case "adjustment": return qsTr("Adjustment")
+        default: return type || "--"
+        }
+    }
+
+    function reloadCurrent() {
+        if (activeTab === 0)
+            getCreditors()
+        else
+            getCreditPayments()
+    }
+
+    function getCreditors() {
+        if (!dsPermissionManager.canViewCreditors) {
+            showPermissionDeniedWarning(toast)
+            return
+        }
+
+        var txt = searchInput.text.trim()
+        var filter = txt === "" ? "" : `(name ~ '${txt}' || id_number ~ '${txt}' || email ~ '${txt}')`
+        if (dsController.workspaceId && dsController.workspaceId !== "")
+            filter = `organization='${dsController.workspaceId}'` + (filter === "" ? "" : ` && ${filter}`)
+
+        listrequest.clear()
+        listrequest.path = "/api/collections/creditors/records"
+        listrequest.method = "GET"
+        listrequest.query = {
+            page: pageNo,
+            perPage: itemsPerPage,
+            sort: `${sortAsc ? "+" : "-"}${sortByKey}`,
+            filter: filter
+        }
+        var res = listrequest.send()
+        datamodel.clear()
+        table.currentIndex = -1
+
+        if (res.status === 200) {
+            var data = res.data || {}
+            pageNo = data.page || 1
+            totalPages = data.totalPages || 1
+            totalItems = data.totalItems || 0
+            var items = data.items || []
+            for (var i = 0; i < items.length; i++) {
+                var row = items[i]
+                row.mobile_label = formatMobile(row.mobile)
+                row.approved_label = row.approved ? qsTr("Yes") : qsTr("No")
+                row.balance_label = orgCurrency.symbol + " " + Utils.commafy(row.balance || 0)
+                datamodel.append(row)
+            }
+        } else if (res.status === 0) {
+            toast.error(qsTr("Could not connect to the server."))
+        } else {
+            toast.error(Utils.error(res))
+        }
+    }
+
+    function getCreditPayments() {
+        if (!dsPermissionManager.canViewCreditors) {
+            showPermissionDeniedWarning(toast)
+            return
+        }
+
+        var txt = searchInput.text.trim()
+        var filter = txt === "" ? "" : `(creditor_name ~ '${txt}' || sales_id ~ '${txt}' || notes ~ '${txt}')`
+        if (dsController.workspaceId && dsController.workspaceId !== "")
+            filter = `organization='${dsController.workspaceId}'` + (filter === "" ? "" : ` && ${filter}`)
+
+        listrequest.clear()
+        listrequest.path = "/api/collections/credit_payments/records"
+        listrequest.method = "GET"
+        listrequest.query = {
+            page: pageNo,
+            perPage: itemsPerPage,
+            sort: `${sortAsc ? "+" : "-"}${sortByKey}`,
+            filter: filter
+        }
+        var res = listrequest.send()
+        datamodel.clear()
+        table.currentIndex = -1
+
+        if (res.status === 200) {
+            var data = res.data || {}
+            pageNo = data.page || 1
+            totalPages = data.totalPages || 1
+            totalItems = data.totalItems || 0
+            var items = data.items || []
+            for (var i = 0; i < items.length; i++) {
+                var row = items[i]
+                var amount = Number(row.amount || 0)
+                var signed = (row.entry_type === "repayment") ? -amount : amount
+                row.created_label = Qt.formatDateTime(new Date(row.created), "ddd MMM d, yyyy hh:mm AP")
+                row.entry_type_label = entryTypeLabel(row.entry_type)
+                row.amount_label = (signed < 0 ? "-" : "+") + " " + orgCurrency.symbol + " " + Utils.commafy(amount)
+                row.balance_after_label = orgCurrency.symbol + " " + Utils.commafy(row.balance_after || 0)
+                row.payment_method = row.payment_method || "--"
+                datamodel.append(row)
+            }
+        } else if (res.status === 0) {
+            toast.error(qsTr("Could not connect to the server."))
+        } else {
+            toast.error(Utils.error(res))
+        }
+    }
+
+    Component.onCompleted: reloadCurrent()
+}

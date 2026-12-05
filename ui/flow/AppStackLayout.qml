@@ -14,6 +14,7 @@ StackLayout {
     property alias organizationLoader: organizationloader
     property alias settingsLoader: settingsloader
     property alias notificationLoader: notificationloader
+    property alias creditorsLoader: creditorsloader
 
     // DashboardPage
     DsFlowLoader {
@@ -112,6 +113,20 @@ StackLayout {
             }
         }
     } // Notification Component
+
+    // CreditorsPage Loader
+    DsFlowLoader {
+        id: creditorsloader
+        active: false // root.currentIndex===7
+        asynchronous: true
+        sourceComponent: Component {
+            id: creditorsComponent
+
+            CreditorsPage {
+                id: creditorsPage
+            }
+        }
+    } // Creditors Component
 
     Component {
         id: loadingIndicator

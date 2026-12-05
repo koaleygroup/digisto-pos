@@ -27,6 +27,9 @@ Rectangle {
     // Collection name/id to do the query from
     required property string collection
 
+    // Optional extra filter ANDed with search/org filters (PocketBase-style).
+    property string extraFilter: ""
+
     // Alias to the Request
     property alias searchRequest: searchRequest
 
@@ -333,6 +336,10 @@ Rectangle {
         var filter = txt==='' ? '' : `(${buidQuery(txt)})`
         if(dsController.workspaceId && dsController.workspaceId !== "") {
             filter = `organization = '${dsController.workspaceId}'` + (filter==='' ? '' : ` && ${filter}`)
+        }
+        if (control.extraFilter && control.extraFilter.trim() !== "") {
+            filter = filter==='' ? control.extraFilter.trim()
+                                 : `${filter} && (${control.extraFilter.trim()})`
         }
 
         var query = {

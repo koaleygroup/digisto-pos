@@ -12,6 +12,7 @@ find_package(
         Quick
         Widgets
         Network
+        PrintSupport
 )
 
 qt_standard_project_setup()
@@ -28,6 +29,7 @@ set(SOURCES
 
     src/permissionmanager.h src/permissionmanager.cpp
     src/singleinstanceguard.h src/singleinstanceguard.cpp
+    src/receiptprinter.h src/receiptprinter.cpp
 )
 
 if (WIN32)
@@ -58,6 +60,7 @@ target_link_libraries(digisto-pos
     Qt6::Core
     Qt6::Quick
     Qt6::Widgets
+    Qt6::PrintSupport
 )
 
 # Backend shared library (owns MantisBase linkage)

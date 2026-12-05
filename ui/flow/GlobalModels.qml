@@ -24,7 +24,44 @@ Item {
     readonly property var orgSettingsTemplate: {
         'currency': 'usd',
         'screen_timeout_enabled': true,
-        'users_can_delete_own_accounts': false
+        'users_can_delete_own_accounts': false,
+        'payment_modes': ['cash', 'mpesa', 'card', 'cheque', 'credit']
+    }
+
+    // Full payment-method catalog. Checkout shows only allowed IDs from settings.
+    readonly property var paymentMethodsCatalog: [
+        { uid: "cash", label: qsTr("Cash"), image: "qrc:/assets/imgs/payments/1.jpg", enabledByDefault: true },
+        { uid: "mpesa", label: qsTr("M-Pesa"), image: "qrc:/assets/imgs/payments/2.jpg", enabledByDefault: true },
+        { uid: "airtel_money", label: qsTr("Airtel Money"), image: "qrc:/assets/imgs/payments/2.jpg", enabledByDefault: false },
+        { uid: "card", label: qsTr("Card / PDQ"), image: "qrc:/assets/imgs/payments/4.png", enabledByDefault: true },
+        { uid: "cheque", label: qsTr("Cheque"), image: "qrc:/assets/imgs/payments/5.png", enabledByDefault: true },
+        { uid: "credit", label: qsTr("On Credit"), image: "qrc:/assets/imgs/payments/3.png", enabledByDefault: true },
+        { uid: "bank_transfer", label: qsTr("Bank Transfer"), image: "qrc:/assets/imgs/payments/5.png", enabledByDefault: false },
+        { uid: "voucher", label: qsTr("Voucher / Gift Card"), image: "qrc:/assets/imgs/payments/3.png", enabledByDefault: false },
+        { uid: "paypal", label: qsTr("PayPal"), image: "qrc:/assets/imgs/payments/4.png", enabledByDefault: false },
+        { uid: "other", label: qsTr("Other"), image: "qrc:/assets/imgs/payments/1.jpg", enabledByDefault: false }
+    ]
+
+    function paymentMethodById(uid) {
+        for (var i = 0; i < paymentMethodsCatalog.length; i++) {
+            if (paymentMethodsCatalog[i].uid === uid)
+                return paymentMethodsCatalog[i]
+        }
+        return null
+    }
+
+    function allowedPaymentMethods() {
+        var allowed = dsController.allowedPaymentModeIds()
+        var out = []
+        // Keep catalog order, Cash first by design.
+        for (var i = 0; i < paymentMethodsCatalog.length; i++) {
+            var method = paymentMethodsCatalog[i]
+            if (allowed.indexOf(method.uid) >= 0)
+                out.push(method)
+        }
+        if (out.length === 0)
+            out.push(paymentMethodById("cash"))
+        return out
     }
 
     // Email Regex Validator
@@ -154,6 +191,14 @@ Item {
                             tooltip: "Sales & Reports",
                             isBusy: false,
                             iconType: IconType.chartBarPopular
+                        })
+
+        sideMenu.append({
+                            checkable: true,
+                            label: "creditors",
+                            tooltip: "Creditors & Credit",
+                            isBusy: false,
+                            iconType: IconType.userDollar
                         })
 
         // Organization tab intentionally hidden for this MantisBase combined-mode
