@@ -16,6 +16,11 @@ DsPage {
     // Model to hold last 10 sales data
     property ListModel salesModel: ListModel {}
 
+    // Responsive breakpoints for the content column width.
+    readonly property bool isNarrow: width < 720
+    readonly property bool isCompact: width < 520
+    readonly property int pillColumns: isCompact ? 1 : (isNarrow ? 2 : 4)
+
     // Flag set if there is a running request
     property bool dashboardRequestRunning: fetchSalesTotalsRequest.running ||
                                            fetchCompletedSalesRequest.running ||
@@ -24,20 +29,24 @@ DsPage {
                                            chartCard.fetchSalesDataBusy
 
     DsSettingsStackPage {
+        id: dashScroll
         spacing: Theme.baseSpacing
         anchors.fill: parent
         anchors.topMargin: Theme.smSpacing
         anchors.bottomMargin: Theme.xlSpacing
-        columnHorizontalMargin: Theme.xlSpacing
+        columnHorizontalMargin: root.isNarrow ? Theme.smSpacing : Theme.xlSpacing
 
         // Greeting, quick action
-        RowLayout {
-            spacing: Theme.baseSpacing
+        GridLayout {
             width: parent.width
+            columns: root.isCompact ? 1 : 2
+            rowSpacing: Theme.xsSpacing
+            columnSpacing: Theme.baseSpacing
 
             Column {
                 spacing: Theme.xsSpacing/2
                 Layout.fillWidth: true
+                Layout.columnSpan: root.isCompact ? 1 : 1
 
                 DsLabel {
                     fontSize: Theme.h1
@@ -47,6 +56,7 @@ DsPage {
 
                 Row {
                     spacing: Theme.btnRadius
+                    width: parent.width
 
                     DsIcon {
                         iconSize: Theme.baseFontSize
@@ -60,6 +70,8 @@ DsPage {
                         fontSize: Theme.baseFontSize
                         text: getGreetings(greeting.text, dsController.loggedUser)
                         anchors.verticalCenter: parent.verticalCenter
+                        elide: DsLabel.ElideRight
+                        width: Math.max(0, parent.width - Theme.baseFontSize - parent.spacing)
 
                         // Create greeting string
                         function getGreetings() {
@@ -73,24 +85,23 @@ DsPage {
 
             Row {
                 spacing: Theme.xsSpacing
-                Layout.alignment: Qt.AlignBottom
+                Layout.alignment: root.isCompact ? Qt.AlignLeft : Qt.AlignRight | Qt.AlignBottom
 
                 Column {
                     spacing: Theme.btnRadius
-                    // anchors.verticalCenter: parent.verticalCenter
 
                     DsLabel {
                         color: Theme.txtHintColor
                         fontSize: Theme.baseFontSize
                         text: Qt.formatDateTime(mainApp.currentDateTime, 'hh:mm AP')
-                        anchors.right: parent.right
+                        anchors.right: root.isCompact ? undefined : parent.right
                     }
 
                     DsLabel {
                         color: Theme.txtPrimaryColor
                         fontSize: Theme.baseFontSize
-                        text: Qt.formatDateTime(mainApp.currentDateTime, 'ddd dd MMM, yyyy')
-                        anchors.right: parent.right
+                        text: Qt.formatDateTime(mainApp.currentDateTime, root.isCompact ? 'dd MMM yyyy' : 'ddd dd MMM, yyyy')
+                        anchors.right: root.isCompact ? undefined : parent.right
                     }
                 }
 
@@ -116,7 +127,7 @@ DsPage {
         Rectangle {
             id: announcementBar
             color: Theme.warningAltColor
-            height: Math.max(Theme.lgBtnHeight, msgcol.height + Theme.xsSpacing*2)
+            height: Math.max(Theme.lgBtnHeight, announceBody.height + Theme.xsSpacing*2)
             width: parent.width
             radius: Theme.btnRadius
 
@@ -131,106 +142,110 @@ DsPage {
             signal closeClicked()
             signal actionClicked()
 
-            RowLayout {
-                spacing: Theme.xsSpacing
+            GridLayout {
+                id: announceBody
+                columns: root.isCompact ? 1 : 3
+                rowSpacing: Theme.xsSpacing
+                columnSpacing: Theme.xsSpacing
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.leftMargin: Theme.xsSpacing
                 anchors.rightMargin: Theme.xsSpacing
                 anchors.verticalCenter: parent.verticalCenter
 
-                Column {
-                    id: msgcol
+                DsLabel {
+                    text: announcementBar.message
+                    color: Theme.primaryColor
+                    fontSize: Theme.baseFontSize
+                    wrapMode: DsLabel.WordWrap
                     Layout.fillWidth: true
+                    Layout.columnSpan: root.isCompact ? 1 : 1
                     Layout.alignment: Qt.AlignVCenter
+                }
 
-                    DsLabel {
-                        text: announcementBar.message
-                        color: Theme.primaryColor
-                        width: parent.width
-                        fontSize: Theme.baseFontSize
+                RowLayout {
+                    Layout.fillWidth: root.isCompact
+                    Layout.alignment: root.isCompact ? Qt.AlignLeft : Qt.AlignVCenter
+                    spacing: Theme.xsSpacing
 
-                        wrapMode: DsLabel.WordWrap
+                    DsButton {
+                        text: announcementBar.buttonText
+                        endIcon: IconType.arrowUpRight
+                        bgColor: Theme.warningColor
+                        textColor: Theme.baseColor
+                        visible: announcementBar.actionButtonShown
+                        Layout.fillWidth: root.isCompact
+
+                        onClicked: announcementBar.actionClicked()
+                    }
+
+                    DsIconButton {
+                        iconType: IconType.x
+                        radius: height/2
+                        width: Theme.btnHeight
+                        height: Theme.btnHeight
+                        textColor: Theme.dangerColor
+                        bgColor: "transparent"
+                        bgHover: withOpacity(Theme.dangerAltColor, 0.8)
+                        bgDown: withOpacity(Theme.dangerAltColor, 0.8)
+                        visible: announcementBar.closeButtonShown
+
+                        onClicked: announcementBar.closeClicked()
                     }
                 }
+            }
+        }
 
-                DsButton {
-                    text: announcementBar.buttonText
-                    endIcon: IconType.arrowUpRight
-                    bgColor: Theme.warningColor
-                    textColor: Theme.baseColor
-                    visible: announcementBar.actionButtonShown
-                    Layout.alignment: Qt.AlignVCenter
+        // Metric pills — wrap into 1/2/4 columns instead of a cropped horizontal strip.
+        GridLayout {
+            id: pillsGrid
+            width: parent.width
+            columns: root.pillColumns
+            rowSpacing: Theme.smSpacing
+            columnSpacing: Theme.smSpacing
 
-                    onClicked: announcementBar.actionClicked()
-                }
+            Repeater {
+                model: globalModels.gridModel
+                delegate: DsDashboardPillValue {
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    label: model.label
+                    value: model.value
+                    ref_value: model.refValue
+                    deviationShown: model.deviationShown
+                    description: model.description
+                    trendIconShown: model.trendIconShown
+                    periodSelectorShown: model.periodSelectorShown
+                    deviation: model.calculateFunc(model.value, model.refValue)
 
-                DsIconButton {
-                    iconType: IconType.x
-                    radius: height/2
-                    width: Theme.btnHeight
-                    height: Theme.btnHeight
-                    textColor: Theme.dangerColor
-                    bgColor: "transparent"
-                    bgHover: withOpacity(Theme.dangerAltColor, 0.8)
-                    bgDown: withOpacity(Theme.dangerAltColor, 0.8)
-                    visible: announcementBar.closeButtonShown
-                    Layout.alignment: Qt.AlignVCenter
-
-                    onClicked: announcementBar.closeClicked()
+                    onCurrentIndexChanged: function (cindex, lbl) {
+                        globalModels.gridModel.setProperty(index, 'period', lbl )
+                        fetchDataForPillIndex(index)
+                    }
                 }
             }
         }
 
-        ListView {
-            id: salePillListview
-
-            // Width and Height for the cell delegates
-            property real cellWidth: Math.max((width-(spacing*3))/4, 200)
-            property real cellHeight: 150
-
-            height: cellHeight // Same as the delegates
+        // Chart + quick links: side-by-side on desktop, stacked on narrow.
+        GridLayout {
             width: parent.width
-            spacing: Theme.baseSpacing
-            model: globalModels.gridModel
-            orientation: ListView.Horizontal
-            anchors.horizontalCenter: parent.horizontalCenter
-            delegate: DsDashboardPillValue {
-                width: salePillListview.cellWidth
-                label: model.label
-                value: model.value
-                ref_value: model.refValue
-                deviationShown: model.deviationShown
-                description: model.description
-                trendIconShown: model.trendIconShown
-                periodSelectorShown: model.periodSelectorShown
-                deviation: model.calculateFunc(model.value, model.refValue)
-
-                // Slot connections
-                onImplicitHeightChanged: salePillListview.cellHeight = implicitHeight
-                onCurrentIndexChanged: function (cindex, lbl) {
-                    globalModels.gridModel.setProperty(index, 'period', lbl )
-                    fetchDataForPillIndex(index)
-                }
-            }
-        }
-
-        RowLayout {
-            width: parent.width
-            height: 400
-            spacing: Theme.baseSpacing
-
-            property real colWidth: (width-(spacing*3))/4
+            columns: root.isNarrow ? 1 : 4
+            rowSpacing: Theme.baseSpacing
+            columnSpacing: Theme.baseSpacing
 
             DsChartCard {
                 id: chartCard
                 Layout.fillWidth: true
-                Layout.fillHeight: true
+                Layout.columnSpan: root.isNarrow ? 1 : 3
+                Layout.preferredHeight: root.isNarrow ? 280 : 400
+                Layout.minimumHeight: 220
             }
 
             DsDashboardQuickLinks {
-                Layout.preferredWidth: parent.colWidth
-                Layout.fillHeight: true
+                Layout.fillWidth: true
+                Layout.columnSpan: 1
+                Layout.preferredHeight: root.isNarrow ? implicitHeight : 400
+                Layout.minimumHeight: root.isNarrow ? 0 : 220
             }
         }
 
@@ -240,26 +255,39 @@ DsPage {
             border.width: 1
             border.color: Theme.shadowColor
             width: parent.width
-            height: recentSalesCol.height + Theme.smSpacing
+            height: salesFlick.height + Theme.smSpacing
+            clip: true
 
-            Column {
-                id: recentSalesCol
+            Flickable {
+                id: salesFlick
                 width: parent.width
-                anchors.centerIn: parent
+                height: recentSalesCol.height
+                contentWidth: Math.max(width, root.isNarrow ? 560 : width)
+                contentHeight: recentSalesCol.height
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                flickableDirection: root.isNarrow && contentWidth > width
+                                    ? Flickable.HorizontalFlick
+                                    : Flickable.AutoFlickIfNeeded
 
-                property var flexValues: [3, 1, 2, 2]
-                property var colWidths: [0,0,0,0]
+                Column {
+                    id: recentSalesCol
+                    width: Math.max(salesFlick.width, root.isNarrow ? 560 : salesFlick.width)
+                    x: 0
 
-                onWidthChanged: {
-                    var ts = 0
-                    flexValues.forEach(v => ts+=v )
-                    for(var i=0; i<flexValues.length; i++) {
-                        var tw = width - (Theme.btnRadius*(flexValues.length-1))
-                        var mult = (flexValues[i] / ts)
-                        colWidths[i] = tw * mult
+                    property var flexValues: [3, 1, 2, 2]
+                    property var colWidths: [0,0,0,0]
+
+                    onWidthChanged: {
+                        var ts = 0
+                        flexValues.forEach(v => ts+=v )
+                        for(var i=0; i<flexValues.length; i++) {
+                            var tw = width - (Theme.btnRadius*(flexValues.length-1))
+                            var mult = (flexValues[i] / ts)
+                            colWidths[i] = tw * mult
+                        }
+                        colWidths = colWidths
                     }
-                    colWidths = colWidths
-                }
 
                 // Header labela and sync button
                 RowLayout {
@@ -540,9 +568,10 @@ DsPage {
                         }
                     }
                 }
-            }
-        }
-    }
+                } // recentSalesCol
+            } // salesFlick
+        } // recent sales card
+    } // dashScroll
 
     // --------------------------------------- //
     // REQUEST Objects                         //

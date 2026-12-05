@@ -7,10 +7,15 @@ Rectangle {
     color: Theme.baseColor
     border.width: 1
     border.color: Theme.shadowColor
+    implicitHeight: linksCol.implicitHeight + 2 * Theme.xsSpacing
+    clip: true
 
     Column {
-        anchors.fill: parent
-        anchors.margins: Theme.xsSpacing
+        id: linksCol
+        width: parent.width - 2 * Theme.xsSpacing
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.top: parent.top
+        anchors.topMargin: Theme.xsSpacing
         spacing: Theme.btnRadius
 
         DsLabel {
@@ -25,16 +30,18 @@ Rectangle {
         }
 
         DsDashboardQuickLinksDelegate {
+            width: parent.width
             text: qsTr('Quick Lookup Item')
         }
 
         DsDashboardQuickLinksDelegate {
+            width: parent.width
             text: qsTr('Close Session Book')
         }
 
         DsDashboardQuickLinksDelegate {
+            width: parent.width
             text: qsTr('Lock Session')
         }
     }
 }
-
