@@ -51,7 +51,7 @@ DsPage {
                 DsLabel {
                     fontSize: Theme.h1
                     color: Theme.txtHintColor
-                    text: qsTr("Dashboard")
+                    text: qsTr("Today")
                 }
 
                 Row {
@@ -126,8 +126,9 @@ DsPage {
 
         Rectangle {
             id: announcementBar
+            visible: announcementBarShown
             color: Theme.warningAltColor
-            height: Math.max(Theme.lgBtnHeight, announceBody.height + Theme.xsSpacing*2)
+            height: announcementBarShown ? Math.max(Theme.lgBtnHeight, announceBody.height + Theme.xsSpacing*2) : 0
             width: parent.width
             radius: Theme.btnRadius
 
@@ -684,40 +685,13 @@ DsPage {
     // ------------------------------------------------------- //
 
     function fetchDataForPillIndex(index) {
-        switch(index) {
-        case 0: { // Total Sales
-            Djs.fetchDashboardTotalSalesSum(fetchSalesTotalsRequest,    globalModels.gridModel)
-            break;
-        }
-
-        case 1: { // Number of Sales
-            Djs.fetchDashboardCompletedSales(fetchCompletedSalesRequest, globalModels.gridModel)
-            break;
-        }
-
-        case 2: { // Stock Status
-            Djs.fetchDashboardStockStatus(fetchStockStatusRequest,      globalModels.gridModel)
-            break;
-        }
-
-        case 3: { // Low Stock Products
-            Djs.fetchDashboardLowStockStats(fetchLowStockStatsRequest,  globalModels.gridModel)
-            break;
-        }
-        }
+        fetchSummary()
     }
 
     // Fetch all dashboard data
     function fetchDashboardData() {
-        if(dsPermissionManager.canViewInventory) {
-            Djs.fetchDashboardStockStatus(fetchStockStatusRequest,          globalModels.gridModel)
-            Djs.fetchDashboardLowStockStats(fetchLowStockStatsRequest,      globalModels.gridModel)
-        }
-
         if(dsPermissionManager.canViewSales || dsPermissionManager.isAdmin) {
             fetchSummary()
-            Djs.fetchDashboardTotalSalesSum(fetchSalesTotalsRequest,        globalModels.gridModel)
-            Djs.fetchDashboardCompletedSales(fetchCompletedSalesRequest,    globalModels.gridModel)
             Djs.fetchDashboardLast10Sales(fetchLast10SalesDataRequest,      root.salesModel)
             chartCard.onDurationChanged()
         }

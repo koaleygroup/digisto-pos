@@ -30,7 +30,7 @@ DsPage {
             DsLabel {
                 fontSize: Theme.h1
                 color: Theme.txtHintColor
-                text: qsTr("Digisto")
+                text: qsTr("Sell")
                 Layout.alignment: Qt.AlignVCenter
             }
 
@@ -45,8 +45,8 @@ DsPage {
                 fontSize: Theme.h2
                 color: Theme.txtPrimaryColor
                 text: (globalModels.businessSettings && globalModels.businessSettings.vertical === "restaurant")
-                      ? qsTr("Sell by category")
-                      : qsTr("Cashier")
+                      ? qsTr("By category")
+                      : qsTr("Scan or search")
                 Layout.alignment: Qt.AlignVCenter
             }
 

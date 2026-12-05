@@ -35,7 +35,7 @@ DsPage {
             DsLabel {
                 fontSize: Theme.h1
                 color: Theme.txtHintColor
-                text: qsTr("Creditors")
+                text: qsTr("People")
                 Layout.alignment: Qt.AlignVCenter
             }
 

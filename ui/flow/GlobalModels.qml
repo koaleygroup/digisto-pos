@@ -86,7 +86,7 @@ Item {
             value: 0
             deviationShown: true
             trendIconShown: true
-            periodSelectorShown: true
+            periodSelectorShown: false
             canAccess: false
             calculateFunc: (n,o) => calculateFunc1(n,o)
         }
@@ -99,7 +99,7 @@ Item {
             value: 0
             deviationShown: true
             trendIconShown: true
-            periodSelectorShown: true
+            periodSelectorShown: false
             canAccess: false
             calculateFunc: (n,o) => calculateFunc1(n,o)
         }

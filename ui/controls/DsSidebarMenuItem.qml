@@ -4,10 +4,9 @@ import app.digisto.modules
 
 Button {
     id: root
-    implicitHeight: Theme.btnHeight
-    implicitWidth: Theme.btnHeight
-    width: Theme.lgBtnHeight
-    height: width
+    implicitHeight: Theme.lgBtnHeight
+    implicitWidth: 160
+    height: Theme.lgBtnHeight
     hoverEnabled: true
     iconSize: 28
 
@@ -84,14 +83,32 @@ Button {
     contentItem: Item {
         anchors.fill: parent
 
-        DsIcon {
-            id: ico
-            opacity: root.enabled ? 1 : 0.4
-            width: root.iconSize
-            iconType: root.iconType===null ? "" : root.iconType
-            iconSize: 19
-            iconColor: root.iconColor
-            anchors.centerIn: parent
+        Row {
+            spacing: Theme.xsSpacing
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.left: parent.left
+            anchors.leftMargin: Theme.smSpacing
+            anchors.right: parent.right
+            anchors.rightMargin: Theme.xsSpacing
+
+            DsIcon {
+                id: ico
+                opacity: root.enabled ? 1 : 0.4
+                width: root.iconSize
+                iconType: root.iconType===null ? "" : root.iconType
+                iconSize: 19
+                iconColor: root.iconColor
+                anchors.verticalCenter: parent.verticalCenter
+            }
+
+            DsLabel {
+                width: Math.max(0, parent.width - ico.width - parent.spacing)
+                text: root.toolTip
+                fontSize: Theme.baseFontSize
+                color: root.iconColor
+                elide: DsLabel.ElideRight
+                anchors.verticalCenter: parent.verticalCenter
+            }
         }
     }
 

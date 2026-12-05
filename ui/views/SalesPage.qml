@@ -46,7 +46,7 @@ DsPage {
                 id: _slbl1
                 fontSize: Theme.h1
                 color: Theme.txtHintColor
-                text: qsTr("Sales")
+                text: qsTr("Books")
                 Layout.alignment: Qt.AlignVCenter
             }
 

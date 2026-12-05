@@ -36,7 +36,7 @@ DsPage {
             DsLabel {
                 fontSize: Theme.h1
                 color: Theme.txtHintColor
-                text: qsTr("Inventory")
+                text: qsTr("Stock")
                 Layout.alignment: Qt.AlignVCenter
             }
 
@@ -50,7 +50,7 @@ DsPage {
             DsLabel {
                 fontSize: Theme.h2
                 color: Theme.txtPrimaryColor
-                text: qsTr("Products")
+                text: qsTr("Catalog")
                 Layout.alignment: Qt.AlignVCenter
             }
 
@@ -72,65 +72,40 @@ DsPage {
                 Layout.fillWidth: true
                 height: 1
             }
+        }
 
-            DsMenu {
-                id: toolsMenu
-                iconType: IconType.databaseCog
-                text: qsTr("Options")
-                menuPopup.width: 250
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.leftMargin: Theme.baseSpacing
+            Layout.rightMargin: Theme.baseSpacing
+            spacing: Theme.xsSpacing
 
-                onCurrentMenuChanged: (ind) => {
-                                          if(menuModel.get(ind).id) {
-                                              handleInventoryMenuChanged(menuModel.get(ind).id)
-                                          }
-                                      }
-
-                Component.onCompleted: {
-                    menuModel.clear()
-
-                    menuModel.append({
-                                         id: 'new-product',
-                                         label: "Add New Product",
-                                         icon: IconType.databasePlus
-                                     })
-
-                    menuModel.append({
-                                         id: 'promotions',
-                                         label: "Promotions",
-                                         icon: IconType.discount
-                                     })
-
-                    menuModel.append({ type: "spacer" })
-
-                    menuModel.append({
-                                         id: 'new-supply',
-                                         label: "Add New Stock/Supply",
-                                         icon: IconType.databasePlus
-                                     })
-
-                    menuModel.append({ type: "spacer" })
-
-                    menuModel.append({
-                                         id: 'new-supplier',
-                                         label: "Add New Supplier",
-                                         icon: IconType.playlistAdd
-                                     })
-
-                    menuModel.append({ type: "spacer" })
-
-                    menuModel.append({
-                                         id: 'suppliers',
-                                         label: "View All Suppliers",
-                                         icon: IconType.layoutList
-                                     })
-
-                    menuModel.append({
-                                         id: 'supply-history',
-                                         label: "View Supply History",
-                                         icon: IconType.databaseImport
-                                     })
-                }
+            DsButton {
+                text: qsTr("Add product")
+                onClicked: handleInventoryMenuChanged("new-product")
             }
+            DsButton {
+                text: qsTr("Goods in")
+                onClicked: handleInventoryMenuChanged("new-supply")
+            }
+            DsButton {
+                text: qsTr("Promotions")
+                visible: globalModels.businessSettings && globalModels.businessSettings.promotions_enabled
+                onClicked: handleInventoryMenuChanged("promotions")
+            }
+            DsButton {
+                text: qsTr("Suppliers")
+                onClicked: handleInventoryMenuChanged("suppliers")
+            }
+            DsButton {
+                text: qsTr("New supplier")
+                onClicked: handleInventoryMenuChanged("new-supplier")
+            }
+            DsButton {
+                text: qsTr("Receipts")
+                onClicked: handleInventoryMenuChanged("supply-history")
+            }
+            Item { Layout.fillWidth: true; height: 1 }
         }
 
         DsSearchInputNoPopup {

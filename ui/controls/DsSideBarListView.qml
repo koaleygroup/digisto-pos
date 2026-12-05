@@ -8,10 +8,11 @@ ListView {
     signal menuSelected(var label)
 
     delegate: DsSidebarMenuItem {
+        width: root.width
         isActive: globalModels.currentSideBarMenu === model.label
         iconType: model.iconType
         toolTip: model.tooltip
-        anchors.horizontalCenter: parent.horizontalCenter
+        toolTipShown: false
         onActivated: function(label) { root.menuSelected(label) }
     }
 }

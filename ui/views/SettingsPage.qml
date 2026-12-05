@@ -8,7 +8,7 @@ import "settings"
 
 DsPage {
     id: root
-    title: qsTr("Settings Page")
+    title: qsTr("Admin")
     headerShown: false
 
     property string currentSettingsLabel: qsTr("General")

@@ -75,7 +75,7 @@ Item {
     property real lgRadius:         12  // px
     property real btnRadius:        4   // px
 
-    property real appSidebarWidth:  75
+    property real appSidebarWidth:  188
     property real pageSidebarWidth: 235
 
     property real wrapperWidth:     850     // px
