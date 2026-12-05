@@ -26,6 +26,11 @@ DsSettingsStackPage {
         websiteInput.text = p.website || ""
         footerInput.text = p.receiptFooter || ""
         logoPreview = p.logoPath || ""
+        verticalInput.text = (globalModels.businessSettings && globalModels.businessSettings.vertical) || "shop"
+        signupBox.checked = !!(globalModels.businessSettings && globalModels.businessSettings.allow_self_signup)
+        promoBox.checked = !!(globalModels.businessSettings && globalModels.businessSettings.promotions_enabled)
+        manualBox.checked = !!(globalModels.businessSettings && globalModels.businessSettings.allow_manual_discount)
+        loyaltyBox.checked = !!(globalModels.businessSettings && globalModels.businessSettings.loyalty_enabled)
         dirty = false
     }
 
@@ -46,6 +51,19 @@ DsSettingsStackPage {
             logoPath: logoPreview
         }
         dsController.businessProfile = profile
+        businessSaveRequest.clear()
+        businessSaveRequest.body = {
+            profile: profile,
+            vertical: (verticalInput.text || "shop").trim(),
+            allow_self_signup: signupBox.checked,
+            promotions_enabled: promoBox.checked,
+            allow_manual_discount: manualBox.checked,
+            loyalty_enabled: loyaltyBox.checked
+        }
+        var res = businessSaveRequest.send()
+        if (res.status === 200 && res.data)
+            globalModels.businessSettings = res.data
+        globalModels.populateSideMenuModel()
         dirty = false
         toast.success(qsTr("Business details saved"))
     }
@@ -130,6 +148,43 @@ DsSettingsStackPage {
 
     DsSettingsCard {
         width: root.width
+        title: qsTr("How this business sells")
+        desc: qsTr("Shop scans barcodes. Restaurant sells by category. Service does not track stock. Recipes stay off.")
+
+        DsSettingsRowTextInput {
+            id: verticalInput
+            label: qsTr("Type (shop, restaurant, service)")
+            placeholderText: qsTr("shop")
+            onTextChanged: root.markDirty()
+        }
+
+        DsCheckBox {
+            id: signupBox
+            text: qsTr("Allow staff to sign themselves up as cashiers")
+            onCheckedChanged: root.markDirty()
+        }
+
+        DsCheckBox {
+            id: promoBox
+            text: qsTr("Apply promotions at checkout")
+            onCheckedChanged: root.markDirty()
+        }
+
+        DsCheckBox {
+            id: manualBox
+            text: qsTr("Allow a manual discount with a manager PIN")
+            onCheckedChanged: root.markDirty()
+        }
+
+        DsCheckBox {
+            id: loyaltyBox
+            text: qsTr("Loyalty points")
+            onCheckedChanged: root.markDirty()
+        }
+    }
+
+    DsSettingsCard {
+        width: root.width
         title: qsTr("Business Logo")
         desc: qsTr("Optional logo printed at the top of receipts and exports. PNG or JPEG recommended.")
 
@@ -190,6 +245,14 @@ DsSettingsStackPage {
                       : qsTr("No custom logo yet. The Digisto mark is used as a placeholder.")
             }
         }
+    }
+
+    Requests {
+        id: businessSaveRequest
+        token: dsController.token
+        baseUrl: dsController.baseUrl
+        path: "/fn/business"
+        method: "POST"
     }
 
     FileDialog {

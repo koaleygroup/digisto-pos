@@ -2,9 +2,11 @@
 
 #include <QDateTime>
 #include <QDebug>
+#include <QDir>
 #include <QFileInfo>
 #include <QPrinter>
 #include <QPrinterInfo>
+#include <QStandardPaths>
 #include <QTextDocument>
 #include <QUrl>
 
@@ -44,11 +46,95 @@ bool ReceiptPrinter::printSaleReceipt(const QVariantMap &sale,
                                       const QVariantMap &payments,
                                       const QVariantMap &business)
 {
+    const QString html = saleHtml(sale, products, payments, business);
+    m_lastHtml = html;
     if (!hasDefaultPrinter()) {
         qDebug() << "Receipt print skipped: no default printer attached";
         return false;
     }
 
+    try {
+        QPrinter printer(QPrinterInfo::defaultPrinter());
+        printer.setFullPage(false);
+        QTextDocument doc;
+        doc.setHtml(html);
+        doc.print(&printer);
+        qDebug() << "Receipt sent to printer:" << printer.printerName();
+        return true;
+    } catch (const std::exception &e) {
+        qWarning() << "Receipt print failed:" << e.what();
+        return false;
+    } catch (...) {
+        qWarning() << "Receipt print failed with unknown error";
+        return false;
+    }
+}
+
+QString ReceiptPrinter::saveSalePdf(const QVariantMap &sale,
+                                    const QVariantList &products,
+                                    const QVariantMap &payments,
+                                    const QVariantMap &business)
+{
+    const QString html = saleHtml(sale, products, payments, business);
+    m_lastHtml = html;
+    return writePdf(html, QStringLiteral("sale-slip.pdf"));
+}
+
+QString ReceiptPrinter::savePriceListPdf(const QVariantList &products, const QVariantMap &business)
+{
+    const QString storeName = business.value(QStringLiteral("name")).toString().trimmed().isEmpty()
+            ? QStringLiteral("Digisto POS")
+            : business.value(QStringLiteral("name")).toString().trimmed();
+    QString html = QStringLiteral("<html><body style='font-family: sans-serif; font-size: 11pt;'>");
+    html += QStringLiteral("<h2>%1</h2><p>Price list</p><table width='100%' cellspacing='0' cellpadding='4'>")
+                .arg(esc(storeName));
+    html += QStringLiteral("<tr><td><b>Item</b></td><td align='right'><b>Shelf</b></td><td align='right'><b>Now</b></td></tr>");
+    for (const QVariant &itemVar : products) {
+        const QVariantMap item = itemVar.toMap();
+        const QString name = QStringLiteral("%1 %2")
+                                 .arg(item.value(QStringLiteral("unit")).toString(),
+                                      item.value(QStringLiteral("name")).toString())
+                                 .trimmed();
+        const double shelf = item.value(QStringLiteral("shelf_price")).toDouble();
+        const double now = item.value(QStringLiteral("now_price"), shelf).toDouble();
+        html += QStringLiteral("<tr><td>%1</td><td align='right'>%2</td><td align='right'>%3</td></tr>")
+                    .arg(esc(name), QString::number(shelf, 'f', 2), QString::number(now, 'f', 2));
+    }
+    html += QStringLiteral("</table></body></html>");
+    return writePdf(html, QStringLiteral("price-list.pdf"));
+}
+
+bool ReceiptPrinter::reprintLast()
+{
+    if (m_lastHtml.isEmpty() || !hasDefaultPrinter()) {
+        return false;
+    }
+    QPrinter printer(QPrinterInfo::defaultPrinter());
+    QTextDocument doc;
+    doc.setHtml(m_lastHtml);
+    doc.print(&printer);
+    return true;
+}
+
+QString ReceiptPrinter::writePdf(const QString &html, const QString &fileName) const
+{
+    const QString dir = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation) + QStringLiteral("/Digisto");
+    QDir().mkpath(dir);
+    const QString path = dir + QLatin1Char('/') + fileName;
+    QPrinter printer(QPrinter::HighResolution);
+    printer.setOutputFormat(QPrinter::PdfFormat);
+    printer.setOutputFileName(path);
+    QTextDocument doc;
+    doc.setHtml(html);
+    doc.print(&printer);
+    return path;
+}
+
+QString ReceiptPrinter::saleHtml(const QVariantMap &sale,
+                                 const QVariantList &products,
+                                 const QVariantMap &payments,
+                                 const QVariantMap &business) const
+{
     const QString storeName = business.value(QStringLiteral("name")).toString().trimmed().isEmpty()
             ? QStringLiteral("Digisto POS")
             : business.value(QStringLiteral("name")).toString().trimmed();
@@ -127,13 +213,29 @@ bool ReceiptPrinter::printSaleReceipt(const QVariantMap &sale,
         const double qty = item.value(QStringLiteral("quantity")).toDouble();
         const double price = item.value(QStringLiteral("selling_price")).toDouble();
         const double line = qty * price;
+        const double discount = item.value(QStringLiteral("discount_amount")).toDouble();
+        const QString discountLabel = item.value(QStringLiteral("discount_label")).toString();
         computedTotals += line;
-        html += QStringLiteral("<tr><td>%1</td><td align='right'>%2</td><td align='right'>%3</td></tr>")
-                    .arg(esc(name),
-                         QString::number(qty, 'f', 2),
-                         QString::number(line, 'f', 2));
+        html += QStringLiteral("<tr><td>%1").arg(esc(name));
+        if (discount > 0.009) {
+            const double listUnit = item.value(QStringLiteral("list_unit_price")).toDouble();
+            html += QStringLiteral("<br/><span style='font-size:9pt;'>%1 %2</span>")
+                        .arg(esc(discountLabel.isEmpty() ? QStringLiteral("Discount") : discountLabel),
+                             QString::number(listUnit * qty, 'f', 2));
+        }
+        html += QStringLiteral("</td><td align='right'>%1</td><td align='right'>%2</td></tr>")
+                    .arg(QString::number(qty, 'f', 2), QString::number(line, 'f', 2));
     }
     html += QStringLiteral("</table><hr/>");
+
+    const double discountTotal = sale.value(QStringLiteral("discount")).toDouble();
+    if (discountTotal > 0.009) {
+        const double subtotal = sale.contains(QStringLiteral("subtotal"))
+                ? sale.value(QStringLiteral("subtotal")).toDouble()
+                : computedTotals + discountTotal;
+        html += QStringLiteral("<p>Subtotal: %1<br/>Discount: %2</p>")
+                    .arg(QString::number(subtotal, 'f', 2), QString::number(discountTotal, 'f', 2));
+    }
 
     const double totals = sale.contains(QStringLiteral("totals"))
                               ? sale.value(QStringLiteral("totals")).toDouble()
@@ -155,21 +257,12 @@ bool ReceiptPrinter::printSaleReceipt(const QVariantMap &sale,
         html += QStringLiteral("</p>");
     }
 
-    html += QStringLiteral("<p style='text-align:center;'>%1</p></body></html>").arg(esc(footer));
-
-    try {
-        QPrinter printer(QPrinterInfo::defaultPrinter());
-        printer.setFullPage(false);
-        QTextDocument doc;
-        doc.setHtml(html);
-        doc.print(&printer);
-        qDebug() << "Receipt sent to printer:" << printer.printerName();
-        return true;
-    } catch (const std::exception &e) {
-        qWarning() << "Receipt print failed:" << e.what();
-        return false;
-    } catch (...) {
-        qWarning() << "Receipt print failed with unknown error";
-        return false;
-    }
+    html += QStringLiteral("<p style='text-align:center;'>%1</p>").arg(esc(footer));
+    html += QStringLiteral(
+        "<p style='text-align:center; margin-top:10px; font-size:8pt; color:#555;'>"
+        "Powered by Digisto<br/>"
+        "a product of Koaley Group<br/>"
+        "digisto.koaleygroup.dev"
+        "</p></body></html>");
+    return html;
 }

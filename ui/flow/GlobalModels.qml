@@ -6,20 +6,16 @@ Item {
     // Holds the tab information for tab switching
     property ListModel orgTabModel: ListModel{}
 
-    // Template for user permissions, readonly mode
-    readonly property var userPermissonsTemplate: {
-        'can_add_stock': false,
-        'can_manage_stock': false,
-        'can_sell_products': false,
-        'can_add_products': false,
-        'can_manage_products': false,
-        'can_add_suppliers': false,
-        'can_manage_suppliers': false,
-        'can_manage_sales': false,
-        'can_manage_inventory': false,
-        'can_manage_org': false,
-        'can_manage_users': false
-    }
+    property var businessSettings: ({
+        vertical: "shop",
+        allow_self_signup: false,
+        loyalty_enabled: false,
+        promotions_enabled: false,
+        allow_manual_discount: false
+    })
+
+    property var bottomPrimary: []
+    property var moreMenus: []
 
     readonly property var orgSettingsTemplate: {
         'currency': 'usd',
@@ -84,7 +80,7 @@ Item {
     property ListModel gridModel: ListModel {
         ListElement {
             period: '7days'
-            label: qsTr("Total Sales")
+            label: qsTr("Today's sales")
             description: ''
             refValue: 0
             value: 0
@@ -97,8 +93,8 @@ Item {
 
         ListElement {
             period: '7days'
-            label: qsTr("No. of Sales")
-            description: qsTr("Sales transactions completed")
+            label: qsTr("Expected cash")
+            description: qsTr("Cash taken today, plus the opening float")
             refValue: 0
             value: 0
             deviationShown: true
@@ -110,8 +106,8 @@ Item {
 
         ListElement {
             period: '7days'
-            label: qsTr("Stock Status")
-            description: qsTr("Current stock available for sale")
+            label: qsTr("Open credit")
+            description: qsTr("Outstanding customer credit")
             refValue: 0
             value: 0
             deviationShown: true
@@ -123,8 +119,8 @@ Item {
 
         ListElement {
             period: '7days'
-            label: qsTr("Low Stock Products")
-            description: qsTr("Number of products with critically low stock")
+            label: qsTr("Needs attention")
+            description: qsTr("Products at or under their reorder level")
             value: 0
             refValue: 0
             deviationShown: false
@@ -157,76 +153,76 @@ Item {
         else return ((val/tot) * 100).toFixed(1)
     }
 
+    function staffRole() {
+        var user = dsController.loggedUser || {}
+        return (user.role || "").toLowerCase()
+    }
+
+    function isManagerRole() {
+        var role = staffRole()
+        return role === "admin" || role === "manager"
+    }
+
+    function appendMenu(model, label, tooltip, iconType) {
+        model.append({
+            checkable: true,
+            label: label,
+            tooltip: tooltip,
+            isBusy: false,
+            iconType: iconType
+        })
+    }
+
     function populateSideMenuModel() {
         sideMenu.clear()
         sideMenuExtras.clear()
 
-        sideMenu.append({
-                            checkable: true,
-                            label: "dashboard",
-                            tooltip: "Org. Dashboard",
-                            isBusy: false,
-                            iconType: IconType.chalkboard
-                        })
+        var role = staffRole()
+        var vertical = (businessSettings && businessSettings.vertical) ? businessSettings.vertical : "shop"
+        var manager = isManagerRole()
+        var stock = role === "stock_manager"
+        var cashier = role === "cashier"
+        var showStock = vertical !== "service" && (manager || stock)
+        var modes = businessSettings.payment_modes || ["credit"]
+        var showPeople = manager && (businessSettings.loyalty_enabled || modes.indexOf("credit") >= 0)
 
-        sideMenu.append({
-                            checkable: true,
-                            label: "teller",
-                            tooltip: "Teller Page",
-                            isBusy: false,
-                            iconType: IconType.shoppingCartBolt
-                        })
+        if (manager) {
+            appendMenu(sideMenu, "dashboard", qsTr("Today"), IconType.chalkboard)
+            appendMenu(sideMenu, "teller", qsTr("Sell"), IconType.shoppingCartBolt)
+        } else if (cashier) {
+            appendMenu(sideMenu, "teller", qsTr("Sell"), IconType.shoppingCartBolt)
+        }
 
-        sideMenu.append({
-                            checkable: true,
-                            label: "inventory",
-                            tooltip: "Org. Inventory",
-                            isBusy: false,
-                            iconType: IconType.database
-                        })
+        if (showStock)
+            appendMenu(sideMenu, "inventory", qsTr("Stock"), IconType.database)
 
-        sideMenu.append({
-                            checkable: true,
-                            label: "sales",
-                            tooltip: "Sales & Reports",
-                            isBusy: false,
-                            iconType: IconType.chartBarPopular
-                        })
-
-        sideMenu.append({
-                            checkable: true,
-                            label: "creditors",
-                            tooltip: "Creditors & Credit",
-                            isBusy: false,
-                            iconType: IconType.userDollar
-                        })
-
-        // Organization tab intentionally hidden for this MantisBase combined-mode
-        // cutover (also avoids QtWebView-dependent PocketBase admin UI).
-
-        // sideMenuExtras.append({
-        //                           checkable: true,
-        //                           label: "notifications",
-        //                           tooltip: "Notifications",
-        //                           isBusy: false,
-        //                           iconType: IconType.bell
-        //                       })
+        if (manager) {
+            appendMenu(sideMenu, "sales", qsTr("Books"), IconType.chartBarPopular)
+            if (showPeople)
+                appendMenu(sideMenu, "creditors", qsTr("People"), IconType.userDollar)
+            appendMenu(sideMenuExtras, "settings", qsTr("Admin"), IconType.settings)
+        }
 
         sideMenuExtras.append({
-                                  checkable: true,
-                                  label: "settings",
-                                  tooltip: "App Settings",
-                                  isBusy: false,
-                                  iconType: IconType.settings
-                              })
+            checkable: false,
+            label: "profile",
+            tooltip: qsTr("User Profile"),
+            isBusy: false,
+            iconType: IconType.userScreen
+        })
 
-        sideMenuExtras.append({
-                                  checkable: false,
-                                  label: "profile",
-                                  tooltip: "User Profile",
-                                  isBusy: false,
-                                  iconType: IconType.userScreen
-                              })
+        var primary = []
+        var limit = Math.min(3, sideMenu.count)
+        for (var i = 0; i < limit; i++)
+            primary.push(sideMenu.get(i))
+        bottomPrimary = primary
+
+        var more = []
+        for (var j = limit; j < sideMenu.count; j++)
+            more.push(sideMenu.get(j))
+        for (var k = 0; k < sideMenuExtras.count; k++)
+            more.push(sideMenuExtras.get(k))
+        moreMenus = more
     }
 
     Connections {
@@ -234,8 +230,10 @@ Item {
 
         // Update model only when user logs in
         function onIsLoggedInChanged() {
-            if(dsController.isLoggedIn)
+            if (dsController.isLoggedIn) {
                 gridModel.setProperty(0, 'description', qsTr("Revenue generated in") + ` ${ mainApp.orgCurrency.symbol }`)
+                loadBusinessSettings()
+            }
         }
 
         function onOrganizationChanged() {
@@ -243,6 +241,27 @@ Item {
                 gridModel.setProperty(0, 'description', qsTr("Revenue generated in") + ` ${ mainApp.orgCurrency.symbol }`)
             }
         }
+    }
+
+    function loadBusinessSettings() {
+        if (!dsController.isLoggedIn || !dsController.token)
+            return
+        businessRequest.token = dsController.token
+        businessRequest.clear()
+        var res = businessRequest.send()
+        if (res.status === 200 && res.data) {
+            businessSettings = res.data
+            if (res.data.profile && res.data.profile.name)
+                dsController.businessProfile = res.data.profile
+            populateSideMenuModel()
+        }
+    }
+
+    Requests {
+        id: businessRequest
+        baseUrl: dsController.baseUrl
+        path: "/fn/business"
+        method: "GET"
     }
 
     Component.onCompleted: {

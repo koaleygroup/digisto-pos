@@ -77,6 +77,7 @@
         <file>ui/popups/DsSupplierViewPopup.qml</file>
         <file>ui/popups/DsSupplyHistoryViewPopup.qml</file>
         <file>ui/popups/DsNewSupplyPopup.qml</file>
+        <file>ui/popups/DsPromotionsPopup.qml</file>
         <file>ui/controls/DsInputSelectorWithSearch.qml</file>
         <file>ui/controls/DsPopup.qml</file>
         <file>ui/controls/DsInputSelector.qml</file>

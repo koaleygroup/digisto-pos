@@ -9,20 +9,12 @@ PermissionManager::PermissionManager(DsController *dsController, QObject *parent
 {
     // Built-in role template for combined-mode / no-org builds.
     // Shape: role -> module -> [actions]
-    const QStringList allActions{QStringLiteral("view"), QStringLiteral("create"),
-                                 QStringLiteral("update"), QStringLiteral("delete"),
-                                 QStringLiteral("write")};
     const QStringList modules{
         QStringLiteral("organization"), QStringLiteral("user_accounts"),
         QStringLiteral("suppliers"), QStringLiteral("supply"),
         QStringLiteral("creditors"), QStringLiteral("inventory"),
         QStringLiteral("sales")
     };
-
-    QVariantMap adminModules;
-    for (const auto& module : modules) {
-        adminModules.insert(module, allActions);
-    }
 
     QVariantMap cashierModules;
     cashierModules.insert(QStringLiteral("organization"), QStringList{QStringLiteral("view")});
@@ -31,11 +23,33 @@ PermissionManager::PermissionManager(DsController *dsController, QObject *parent
     cashierModules.insert(QStringLiteral("sales"),
                           QStringList{QStringLiteral("view"), QStringLiteral("create")});
 
+    QVariantMap stockModules;
+    stockModules.insert(QStringLiteral("inventory"),
+                        QStringList{QStringLiteral("view"), QStringLiteral("create"), QStringLiteral("update")});
+    stockModules.insert(QStringLiteral("supply"),
+                        QStringList{QStringLiteral("view"), QStringLiteral("create"), QStringLiteral("update")});
+    stockModules.insert(QStringLiteral("suppliers"),
+                        QStringList{QStringLiteral("view"), QStringLiteral("create"), QStringLiteral("update")});
+    stockModules.insert(QStringLiteral("promotions"),
+                        QStringList{QStringLiteral("view"), QStringLiteral("create"), QStringLiteral("update")});
+    stockModules.insert(QStringLiteral("sales"), QStringList{QStringLiteral("view")});
+
+    QVariantMap managerModules;
+    for (const auto& module : modules) {
+        managerModules.insert(module, QStringList{QStringLiteral("view"), QStringLiteral("create"),
+                                                  QStringLiteral("update"), QStringLiteral("write")});
+    }
+    managerModules.insert(QStringLiteral("promotions"),
+                          QStringList{QStringLiteral("view"), QStringLiteral("create"), QStringLiteral("update")});
+    managerModules.insert(QStringLiteral("sales"),
+                          QStringList{QStringLiteral("view"), QStringLiteral("create"), QStringLiteral("update"),
+                                      QStringLiteral("close"), QStringLiteral("void")});
+
     m_permissionTemplate = {
-        {QStringLiteral("admin"), adminModules},
+        {QStringLiteral("admin"), managerModules},
         {QStringLiteral("cashier"), cashierModules},
-        {QStringLiteral("manager"), adminModules},
-        {QStringLiteral("stock_manager"), adminModules}
+        {QStringLiteral("manager"), managerModules},
+        {QStringLiteral("stock_manager"), stockModules}
     };
 
     // Connect permission checks for changing user details

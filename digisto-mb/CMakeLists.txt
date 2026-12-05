@@ -5,6 +5,10 @@ add_library(digisto-mb SHARED
     routes.cpp
     schema.h
     schema.cpp
+    access.h
+    access.cpp
+    commerce.h
+    commerce.cpp
 )
 
 target_compile_definitions(digisto-mb PRIVATE NO_OLD_WC_NAMES NO_OLD_MD5_NAME)

@@ -55,12 +55,7 @@ Drawer {
             }
 
             Repeater {
-                model: [
-                    { label: "sales", title: qsTr("Sales & Reports"), iconType: IconType.chartBarPopular },
-                    { label: "creditors", title: qsTr("Creditors & Credit"), iconType: IconType.userDollar },
-                    { label: "settings", title: qsTr("Settings"), iconType: IconType.settings },
-                    { label: "profile", title: qsTr("Profile"), iconType: IconType.userScreen }
-                ]
+                model: globalModels.moreMenus
 
                 delegate: Rectangle {
                     width: moreCol.width
@@ -85,7 +80,7 @@ Drawer {
                         }
 
                         DsLabel {
-                            text: modelData.title
+                            text: modelData.tooltip || modelData.title || modelData.label
                             fontSize: Theme.baseFontSize
                             color: Theme.txtPrimaryColor
                             Layout.fillWidth: true

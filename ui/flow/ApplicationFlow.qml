@@ -94,10 +94,6 @@ Item {
             appStackLayout.inventoryLoader.active = true
             break
         }
-        case "organization": {
-            mainApp.toast.info(qsTr("Organization settings are temporarily unavailable."))
-            break
-        }
         case "sales": {
             appStackLayout.currentIndex = 4
             appStackLayout.salesLoader.active = true
@@ -111,17 +107,6 @@ Item {
         case "settings": {
             appStackLayout.currentIndex = 5
             appStackLayout.settingsLoader.active = true
-            break
-        }
-        case "notifications": {
-            appStackLayout.currentIndex = 6
-            appStackLayout.notificationLoader.active = true
-            break
-        }
-        case "accounts": {
-            appStackLayout.currentIndex = 7
-            if (appStackLayout.accountsLoader)
-                appStackLayout.accountsLoader.active = true
             break
         }
         case "profile": {
@@ -154,7 +139,20 @@ Item {
             id: appStackLayout
 
             Component.onCompleted: {
-                appStackLayout.dashboardLoader.active = true
+                var role = (dsController.loggedUser && dsController.loggedUser.role)
+                        ? dsController.loggedUser.role : ""
+                if (role === "cashier") {
+                    globalModels.currentSideBarMenu = "teller"
+                    appStackLayout.currentIndex = 1
+                    appStackLayout.tellerLoader.active = true
+                } else if (role === "stock_manager") {
+                    globalModels.currentSideBarMenu = "inventory"
+                    appStackLayout.currentIndex = 2
+                    appStackLayout.inventoryLoader.active = true
+                } else {
+                    globalModels.currentSideBarMenu = "dashboard"
+                    appStackLayout.dashboardLoader.active = true
+                }
             }
 
             function overrideActiveTab() {

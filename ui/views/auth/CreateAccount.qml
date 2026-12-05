@@ -119,8 +119,7 @@ DsPage {
         id: createAccountRequest
         method: "POST"
         baseUrl: dsController.baseUrl
-        // MantisBase has no /signup route; auth users are created via entity create.
-        path: "/api/v1/entities/tellers"
+        path: "/fn/signup"
     }
 
     Requests {
@@ -177,7 +176,7 @@ DsPage {
             email,
             password,
             name,
-            role: "admin",
+            role: "cashier",
             reset_password_on_login: false,
             permissions: {
                 can_add_stock: true,

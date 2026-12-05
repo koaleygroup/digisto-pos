@@ -31,6 +31,10 @@ Popup {
     property var lastSaleProducts: []
     property var lastSalePayments: ({})
 
+    property string customerId: ""
+    property real loyaltyPoints: 0
+    property real quoteDiscount: 0
+
     signal checkoutSuccessful()
 
     background: Rectangle {
@@ -78,6 +82,65 @@ Popup {
                     anchors.right: parent.right
 
                     onClicked: root.close()
+                }
+            }
+
+            Column {
+                visible: (globalModels.businessSettings && globalModels.businessSettings.loyalty_enabled)
+                         || (globalModels.businessSettings && globalModels.businessSettings.allow_manual_discount)
+                         || root.quoteDiscount > 0
+                spacing: Theme.xsSpacing
+                Layout.fillWidth: true
+
+                DsLabel {
+                    visible: root.quoteDiscount > 0
+                    text: qsTr("Discount") + ": " + root.quoteDiscount.toFixed(2)
+                    color: Theme.txtPrimaryColor
+                }
+
+                Row {
+                    visible: globalModels.businessSettings && globalModels.businessSettings.loyalty_enabled
+                    spacing: Theme.xsSpacing
+                    width: parent.width
+
+                    DsInputWithLabel {
+                        id: phoneLookup
+                        width: parent.width * 0.45
+                        label: qsTr("Customer phone")
+                    }
+
+                    DsButton {
+                        text: qsTr("Find")
+                        anchors.bottom: parent.bottom
+                        onClicked: root.lookupCustomer()
+                    }
+
+                    DsInputWithLabel {
+                        id: pointsInput
+                        width: parent.width * 0.25
+                        label: qsTr("Points")
+                        input.text: "0"
+                    }
+                }
+
+                Row {
+                    visible: globalModels.businessSettings && globalModels.businessSettings.allow_manual_discount
+                    spacing: Theme.xsSpacing
+                    width: parent.width
+
+                    DsInputWithLabel {
+                        id: ticketDiscountInput
+                        width: parent.width * 0.3
+                        label: qsTr("Ticket % off")
+                        input.text: "0"
+                    }
+
+                    DsInputWithLabel {
+                        id: managerPinInput
+                        width: parent.width * 0.3
+                        label: qsTr("Manager PIN")
+                        isPasswordInput: true
+                    }
                 }
             }
 
@@ -326,6 +389,64 @@ Popup {
         baseUrl: dsController.baseUrl
     }
 
+    Requests {
+        id: quoteRequest
+        method: "POST"
+        path: "/fn/quote"
+        token: dsController.token
+        baseUrl: dsController.baseUrl
+    }
+
+    Requests {
+        id: customerLookupRequest
+        method: "GET"
+        path: "/fn/customer-lookup"
+        token: dsController.token
+        baseUrl: dsController.baseUrl
+    }
+
+    function cartProducts() {
+        var products = []
+        var mp = new Map()
+        if (!model)
+            return products
+        for (var j = 0; j < model.count; j++) {
+            var obj = model.get(j)
+            if (mp.has(obj.id)) {
+                products[mp.get(obj.id)].quantity += obj.quantity
+            } else {
+                products.push({ id: obj.id, quantity: obj.quantity })
+                mp.set(obj.id, products.length - 1)
+            }
+        }
+        return products
+    }
+
+    function refreshQuote() {
+        quoteRequest.clear()
+        quoteRequest.body = { products: cartProducts(), totals: root.totals }
+        var res = quoteRequest.send()
+        if (res.status === 200 && res.data) {
+            root.totals = res.data.totals
+            root.quoteDiscount = res.data.discount || 0
+        }
+    }
+
+    function lookupCustomer() {
+        customerLookupRequest.clear()
+        customerLookupRequest.query = { phone: phoneLookup.input.text.trim() }
+        var res = customerLookupRequest.send()
+        if (res.status === 200 && res.data && res.data.items && res.data.items.length > 0) {
+            var person = res.data.items[0]
+            root.customerId = person.id
+            root.loyaltyPoints = person.loyalty_points || 0
+            toast.success(person.name + " · " + root.loyaltyPoints + " " + qsTr("points"))
+        } else {
+            root.customerId = ""
+            toast.info(qsTr("No customer matched that phone"))
+        }
+    }
+
     Connections {
         target: paymentMethodsLV
 
@@ -454,7 +575,23 @@ Popup {
         var body = {
             totals: root.totals,
             payments,
-            products
+            products,
+            customer_id: root.customerId,
+            loyalty_points: Number(pointsInput.input.text || 0)
+        }
+        var ticketOff = Number(ticketDiscountInput.input.text || 0)
+        if (ticketOff > 0) {
+            body.ticket_discount = { kind: "percent", value: ticketOff, reason: "Manual" }
+            body.manager_pin = managerPinInput.input.text
+        }
+        var points = Number(pointsInput.input.text || 0)
+        var redeemValue = (globalModels.businessSettings && globalModels.businessSettings.loyalty_redeem_value) || 1
+        var loyaltyMoney = points * redeemValue
+        if (loyaltyMoney > 0 && payments.cash && payments.cash.amount >= loyaltyMoney) {
+            payments.cash.amount = payments.cash.amount - loyaltyMoney
+            payments.loyalty = { amount: loyaltyMoney, label: qsTr("Loyalty"), uid: "loyalty", type: "loyalty", data: {} }
+            body.payments = payments
+            body.loyalty_points = points
         }
 
         checkoutrequest.clear()
@@ -468,8 +605,8 @@ Popup {
                 totals: root.totals,
                 created: new Date().toISOString()
             }
-            lastSaleProducts = products
-            lastSalePayments = payments
+            lastSaleProducts = (res.data && res.data.products) ? res.data.products : products
+            lastSalePayments = (res.data && res.data.payments) ? res.data.payments : payments
 
             // If we dont have cash payment, just end the session
             if(cashPayment === 0) {
@@ -484,6 +621,13 @@ Popup {
                 checkoutCompletePopup.open()
                 checkoutCompletePopup.cashAmountPaid = cashPayment;
             }
+        }
+
+        else if (res.status === 409 && res.data && res.data.server_total) {
+            root.totals = res.data.server_total
+            messageBox.title = qsTr("Prices changed")
+            messageBox.info = res.data.message || qsTr("Review the total and take payment again.")
+            messageBox.open()
         }
 
         else {
@@ -573,9 +717,9 @@ Popup {
         creditPaymentSelected = false
         reloadAvailablePaymentMethods()
 
-        // Update flags
         paymentMethodsLV.recomputePaydVsTotals()
         paymentMethodsLV.currentIndex = -1
+        refreshQuote()
     }
 
     onClosed: {

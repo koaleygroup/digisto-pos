@@ -34,7 +34,7 @@ Rectangle {
         spacing: Theme.btnRadius
 
         Repeater {
-            model: root.primaryMenus
+            model: globalModels.bottomPrimary
 
             delegate: DsBottomNavItem {
                 Layout.fillWidth: true

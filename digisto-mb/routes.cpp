@@ -1,5 +1,8 @@
 #include "routes.h"
 
+#include "access.h"
+#include "commerce.h"
+
 #include <QDateTime>
 #include <QString>
 
@@ -14,32 +17,6 @@
 namespace digisto::mb {
 
 namespace {
-
-std::string authOrg(const ::mb::json& auth)
-{
-    if (auth.contains("organization") && auth["organization"].is_string()) {
-        return auth["organization"].get<std::string>();
-    }
-    if (auth.contains("user") && auth["user"].is_object()) {
-        const auto& user = auth["user"];
-        if (user.contains("organization") && user["organization"].is_string()) {
-            return user["organization"].get<std::string>();
-        }
-    }
-    return "";
-}
-
-std::string authUserId(const ::mb::json& auth)
-{
-    if (auth.contains("id") && auth["id"].is_string()) {
-        return auth["id"].get<std::string>();
-    }
-    if (auth.contains("user") && auth["user"].is_object()
-        && auth["user"].contains("id") && auth["user"]["id"].is_string()) {
-        return auth["user"]["id"].get<std::string>();
-    }
-    return "";
-}
 
 bool inWindow(const std::string& createdAt, const QString& fromInclusive, const QString& toExclusive)
 {
@@ -69,115 +46,11 @@ void registerDigistoRoutes(::mb::MantisBase& app)
 {
     auto& router = app.router();
 
-    router.Post("/fn/checkout", [](::mb::MbRequest& req, ::mb::MbResponse& res) {
-        const auto body = req.jsonBody();
-        const auto auth = req.get<::mb::json>("auth", ::mb::json::object());
-        const std::string org = authOrg(auth);
-        const std::string tellerId = authUserId(auth);
-        const auto products = body.value("products", ::mb::json::array());
-        const auto payments = body.value("payments", ::mb::json::object());
-        const double totals = body.value("totals", 0.0);
-
-        // Validate credit payment against an approved creditor before creating the sale.
-        std::string creditCreditorId;
-        std::string creditCreditorName;
-        double creditAmount = 0.0;
-        if (payments.contains("credit") && payments["credit"].is_object()) {
-            const auto& creditPay = payments["credit"];
-            creditAmount = creditPay.value("amount", 0.0);
-            if (creditAmount > 0.0) {
-                const auto data = creditPay.value("data", ::mb::json::object());
-                creditCreditorId = data.value("creditor_id", "");
-                creditCreditorName = data.value("creditor_name", "");
-                if (creditCreditorId.empty()) {
-                    res.sendJSON(400, {{"message", "Credit payment requires an approved creditor"}});
-                    return;
-                }
-
-                const auto creditor = req.mbApp().entity("creditors").read(creditCreditorId);
-                if (!creditor.has_value()) {
-                    res.sendJSON(400, {{"message", "Selected creditor was not found"}});
-                    return;
-                }
-                if (!creditor.value().value("approved", false)) {
-                    res.sendJSON(400, {{"message", "Creditor is not approved for credit sales"}});
-                    return;
-                }
-                if (creditCreditorName.empty()) {
-                    creditCreditorName = creditor.value().value("name", "");
-                }
-            }
-        }
-
-        auto salesData = ::mb::json{
-            {"totals", totals},
-            {"payments", payments},
-            {"teller", tellerId},
-            {"discount", 0},
-            {"profit", 0}
-        };
-        if (!org.empty()) {
-            salesData["organization"] = org;
-        }
-
-        auto salesRecord = req.mbApp().entity("sales").create(salesData);
-
-        auto salesItemsData = ::mb::json{
-            {"sales_id", salesRecord["id"]},
-            {"products", products}
-        };
-        if (!org.empty()) {
-            salesItemsData["organization"] = org;
-        }
-        req.mbApp().entity("sale_items").create(salesItemsData);
-
-        for (const auto& item : products) {
-            const std::string productId = item.value("id", "");
-            if (productId.empty()) {
-                continue;
-            }
-
-            const auto product = req.mbApp().entity("product").read(productId);
-            if (!product.has_value()) {
-                continue;
-            }
-
-            const int qty = item.value("quantity", 0);
-            const int stock = product.value().value("stock", 0);
-            req.mbApp().entity("product").update(productId, {{"stock", stock - qty}});
-        }
-
-        // Record credit ledger entry and bump outstanding balance.
-        if (creditAmount > 0.0 && !creditCreditorId.empty()) {
-            const auto creditor = req.mbApp().entity("creditors").read(creditCreditorId);
-            const double previousBalance = creditor.has_value()
-                    ? creditor.value().value("balance", 0.0)
-                    : 0.0;
-            const double balanceAfter = previousBalance + creditAmount;
-
-            auto ledger = ::mb::json{
-                {"creditor_id", creditCreditorId},
-                {"creditor_name", creditCreditorName},
-                {"sales_id", salesRecord.value("id", "")},
-                {"entry_type", "sale_credit"},
-                {"amount", creditAmount},
-                {"payment_method", "credit"},
-                {"balance_after", balanceAfter},
-                {"teller", tellerId},
-                {"notes", "Sale on credit"}
-            };
-            if (!org.empty()) {
-                ledger["organization"] = org;
-            }
-            req.mbApp().entity("credit_payments").create(ledger);
-            req.mbApp().entity("creditors").update(creditCreditorId, {{"balance", balanceAfter}});
-        }
-
-        res.sendJSON(200, salesRecord);
-    }, {::mb::requireEntityAuth("tellers")});
-
     // Open credit sales for a creditor (sale_credit rows with remaining > 0).
     router.Get("/fn/credit-open-sales", [](::mb::MbRequest& req, ::mb::MbResponse& res) {
+        if (!allowRoles(req, res, {"admin", "manager"})) {
+            return;
+        }
         const auto auth = req.get<::mb::json>("auth", ::mb::json::object());
         const std::string org = authOrg(auth);
         const std::string creditorId = req.queryParamValue("creditor_id");
@@ -233,6 +106,9 @@ void registerDigistoRoutes(::mb::MantisBase& app)
 
     // Record a repayment against a creditor's outstanding balance.
     router.Post("/fn/credit-repay", [](::mb::MbRequest& req, ::mb::MbResponse& res) {
+        if (!allowRoles(req, res, {"admin", "manager"})) {
+            return;
+        }
         const auto body = req.jsonBody();
         const auto auth = req.get<::mb::json>("auth", ::mb::json::object());
         const std::string org = authOrg(auth);
@@ -320,6 +196,9 @@ void registerDigistoRoutes(::mb::MantisBase& app)
 
     // Full payment flow / audit trail for one creditor (oldest first).
     router.Get("/fn/credit-audit", [](::mb::MbRequest& req, ::mb::MbResponse& res) {
+        if (!allowRoles(req, res, {"admin", "manager"})) {
+            return;
+        }
         const auto auth = req.get<::mb::json>("auth", ::mb::json::object());
         const std::string org = authOrg(auth);
         const std::string creditorId = req.queryParamValue("creditor_id");
@@ -358,6 +237,9 @@ void registerDigistoRoutes(::mb::MantisBase& app)
     }, {::mb::requireEntityAuth("tellers")});
 
     router.Post("/fn/create-supply", [](::mb::MbRequest& req, ::mb::MbResponse& res) {
+        if (!allowRoles(req, res, {"admin", "manager", "stock_manager"})) {
+            return;
+        }
         const auto body = req.jsonBody();
         const auto auth = req.get<::mb::json>("auth", ::mb::json::object());
         const std::string org = authOrg(auth);
@@ -387,9 +269,9 @@ void registerDigistoRoutes(::mb::MantisBase& app)
                 continue;
             }
 
-            const int qty = item.value("quantity", 0);
-            const int stock = product.value().value("stock", 0);
-            req.mbApp().entity("product").update(productId, {{"stock", stock + qty}});
+            const double qty = jsonNumber(item, "quantity", 0);
+            applyStockDelta(req.mbApp(), productId, qty, "supply",
+                            supplyRecord.value("id", ""), tellerId, org);
         }
 
         res.sendJSON(200, {
@@ -399,6 +281,9 @@ void registerDigistoRoutes(::mb::MantisBase& app)
     }, {::mb::requireEntityAuth("tellers")});
 
     router.Get("/fn/dashboard/total-sales", [](::mb::MbRequest& req, ::mb::MbResponse& res) {
+        if (!allowRoles(req, res, {"admin", "manager"})) {
+            return;
+        }
         const auto auth = req.get<::mb::json>("auth", ::mb::json::object());
         const std::string org = authOrg(auth);
         const QString oldStart = QString::fromStdString(req.queryParamValue("old_start")).trimmed();
@@ -426,6 +311,9 @@ void registerDigistoRoutes(::mb::MantisBase& app)
     }, {::mb::requireEntityAuth("tellers")});
 
     router.Get("/fn/dashboard/completed-sales", [](::mb::MbRequest& req, ::mb::MbResponse& res) {
+        if (!allowRoles(req, res, {"admin", "manager"})) {
+            return;
+        }
         const auto auth = req.get<::mb::json>("auth", ::mb::json::object());
         const std::string org = authOrg(auth);
         const QString oldStart = QString::fromStdString(req.queryParamValue("old_start")).trimmed();
@@ -452,6 +340,9 @@ void registerDigistoRoutes(::mb::MantisBase& app)
     }, {::mb::requireEntityAuth("tellers")});
 
     router.Get("/fn/dashboard/stock-status", [](::mb::MbRequest& req, ::mb::MbResponse& res) {
+        if (!allowRoles(req, res, {"admin", "manager", "stock_manager"})) {
+            return;
+        }
         const auto auth = req.get<::mb::json>("auth", ::mb::json::object());
         const std::string org = authOrg(auth);
 
@@ -472,6 +363,9 @@ void registerDigistoRoutes(::mb::MantisBase& app)
     }, {::mb::requireEntityAuth("tellers")});
 
     router.Get("/fn/dashboard/low-stock", [](::mb::MbRequest& req, ::mb::MbResponse& res) {
+        if (!allowRoles(req, res, {"admin", "manager", "stock_manager"})) {
+            return;
+        }
         const auto auth = req.get<::mb::json>("auth", ::mb::json::object());
         const std::string org = authOrg(auth);
         const int threshold = QString::fromStdString(req.queryParamValue("threshold")).toInt();
@@ -489,6 +383,8 @@ void registerDigistoRoutes(::mb::MantisBase& app)
 
         res.sendJSON(200, {{"value", count}});
     }, {::mb::requireEntityAuth("tellers")});
+
+    registerCommerceRoutes(app);
 }
 
 } // namespace digisto::mb

@@ -44,7 +44,9 @@ DsPage {
             DsLabel {
                 fontSize: Theme.h2
                 color: Theme.txtPrimaryColor
-                text: qsTr("Cashier")
+                text: (globalModels.businessSettings && globalModels.businessSettings.vertical === "restaurant")
+                      ? qsTr("Sell by category")
+                      : qsTr("Cashier")
                 Layout.alignment: Qt.AlignVCenter
             }
 
@@ -347,24 +349,13 @@ DsPage {
         id: searchitemrequest
         token: dsController.token
         baseUrl: dsController.baseUrl
-        path: "/api/collections/product/records"
+        path: "/fn/sell-catalog"
     }
 
     function getProducts() {}
 
     function searchItem(input) {
-        var filter = `(barcode ~ '${input}' || name ~ '${input}' || unit ~ '${input}')`
-        if(dsController.workspaceId && dsController.workspaceId !== "") {
-            filter = `organization = '${dsController.workspaceId}' && ${filter}`
-        }
-
-        var query = {
-            page: 1,
-            perPage: 50,
-            skipTotal: true,
-            sort: '+name',
-            filter
-        }
+        var query = { q: input }
 
         searchitemrequest.clear()
         searchitemrequest.query = query;

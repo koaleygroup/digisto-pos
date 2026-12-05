@@ -94,6 +94,12 @@ DsPage {
                                          icon: IconType.databasePlus
                                      })
 
+                    menuModel.append({
+                                         id: 'promotions',
+                                         label: "Promotions",
+                                         icon: IconType.discount
+                                     })
+
                     menuModel.append({ type: "spacer" })
 
                     menuModel.append({
@@ -309,6 +315,10 @@ DsPage {
         id: newsupplypopup
     }
 
+    DsPromotionsPopup {
+        id: promotionsPopup
+    }
+
     Requests {
         id: getproductrequest
         token: dsController.token
@@ -317,7 +327,7 @@ DsPage {
     }
 
     function getProducts() {
-        if(dsPermissions.canViewInventory) {
+        if (!dsPermissionManager.canViewInventory) {
             showPermissionDeniedWarning(toast)
             return
         }
@@ -352,6 +362,8 @@ DsPage {
             for(var i=0; i<items.length; i++) {
                 var tags = []
                 var obj = items[i]
+                if (obj.archived_at)
+                    continue
                 if(!obj.tags) obj.tags = []
                 obj.tags.forEach((tag) => {
                                      tags.push({ data: tag })
@@ -395,6 +407,15 @@ DsPage {
     // Handle menu selection in the products tab
     function handleInventoryMenuChanged(id) {
         switch(id) {
+        case 'promotions': {
+            if (!dsPermissionManager.hasPermission("promotions", "view")
+                    && !dsPermissionManager.canUpdateInventory) {
+                showPermissionDeniedWarning(toast)
+                return
+            }
+            promotionsPopup.open()
+            break
+        }
         case 'new-product': {
             // Ensure correct permission for creating inventory
             if(!dsPermissionManager.canCreateInventory) {

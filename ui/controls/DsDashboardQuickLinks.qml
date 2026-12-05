@@ -10,6 +10,10 @@ Rectangle {
     implicitHeight: linksCol.implicitHeight + 2 * Theme.xsSpacing
     clip: true
 
+    signal closeDayClicked()
+    signal priceListClicked()
+    signal reprintClicked()
+
     Column {
         id: linksCol
         width: parent.width - 2 * Theme.xsSpacing
@@ -31,17 +35,20 @@ Rectangle {
 
         DsDashboardQuickLinksDelegate {
             width: parent.width
-            text: qsTr('Quick Lookup Item')
+            text: qsTr("Close day")
+            onClicked: root.closeDayClicked()
         }
 
         DsDashboardQuickLinksDelegate {
             width: parent.width
-            text: qsTr('Close Session Book')
+            text: qsTr("Price list")
+            onClicked: root.priceListClicked()
         }
 
         DsDashboardQuickLinksDelegate {
             width: parent.width
-            text: qsTr('Lock Session')
+            text: qsTr("Reprint last slip")
+            onClicked: root.reprintClicked()
         }
     }
 }

@@ -135,7 +135,7 @@ DsPage {
             property string buttonText: qsTr("Check it out!")
 
             // Visibility flags
-            property bool announcementBarShown: true
+            property bool announcementBarShown: false
             property bool actionButtonShown: true
             property bool closeButtonShown: true
 
@@ -247,6 +247,12 @@ DsPage {
                 Layout.maximumWidth: root.isNarrow ? -1 : 320
                 Layout.preferredHeight: root.isNarrow ? implicitHeight : 400
                 Layout.minimumHeight: root.isNarrow ? 0 : 220
+                onCloseDayClicked: root.closeDay()
+                onPriceListClicked: root.printPriceList()
+                onReprintClicked: {
+                    if (!receiptPrinter.reprintLast())
+                        toast.info(qsTr("Print a slip first, then it can be reprinted."))
+                }
             }
         }
 
@@ -608,6 +614,73 @@ DsPage {
         path: "/api/collections/sales/records"
     }
 
+    Requests {
+        id: summaryRequest
+        token: dsController.token
+        baseUrl: dsController.baseUrl
+        path: "/fn/dashboard/summary"
+        method: "GET"
+    }
+
+    Requests {
+        id: closeDayRequest
+        token: dsController.token
+        baseUrl: dsController.baseUrl
+        path: "/fn/close-day"
+        method: "POST"
+    }
+
+    function fetchSummary() {
+        summaryRequest.clear()
+        var res = summaryRequest.send()
+        if (res.status !== 200 || !res.data)
+            return
+        globalModels.gridModel.setProperty(0, "value", res.data.today_sales || 0)
+        globalModels.gridModel.setProperty(0, "refValue", res.data.yesterday_sales || 0)
+        globalModels.gridModel.setProperty(1, "value", res.data.expected_cash || 0)
+        globalModels.gridModel.setProperty(1, "deviationShown", false)
+        globalModels.gridModel.setProperty(2, "value", res.data.open_credit || 0)
+        globalModels.gridModel.setProperty(2, "deviationShown", false)
+        globalModels.gridModel.setProperty(3, "value", res.data.low_stock || 0)
+        globalModels.gridModel.setProperty(3, "description",
+            (res.data.day_open ? qsTr("Day is still open. ") : qsTr("Day is closed. "))
+            + qsTr("Products at or under their reorder level"))
+    }
+
+    function printPriceList() {
+        priceListRequest.clear()
+        var res = priceListRequest.send()
+        if (res.status !== 200 || !res.data) {
+            toast.error(Utils.error(res))
+            return
+        }
+        var path = receiptPrinter.savePriceListPdf(res.data.items || [], dsController.resolvedBusinessProfile())
+        if (path)
+            toast.success(qsTr("Price list saved to ") + path)
+        else
+            toast.error(qsTr("Could not write the price list"))
+    }
+
+    Requests {
+        id: priceListRequest
+        token: dsController.token
+        baseUrl: dsController.baseUrl
+        path: "/fn/price-list"
+        method: "GET"
+    }
+
+    function closeDay() {
+        closeDayRequest.clear()
+        closeDayRequest.body = { counted_cash: globalModels.gridModel.get(1).value || 0 }
+        var res = closeDayRequest.send()
+        if (res.status === 200) {
+            toast.success(qsTr("Day closed"))
+            fetchSummary()
+        } else {
+            toast.error(Utils.error(res))
+        }
+    }
+
     // ------------------------------------------------------- //
 
     function fetchDataForPillIndex(index) {
@@ -641,7 +714,8 @@ DsPage {
             Djs.fetchDashboardLowStockStats(fetchLowStockStatsRequest,      globalModels.gridModel)
         }
 
-        if(dsPermissionManager.canViewSales) {
+        if(dsPermissionManager.canViewSales || dsPermissionManager.isAdmin) {
+            fetchSummary()
             Djs.fetchDashboardTotalSalesSum(fetchSalesTotalsRequest,        globalModels.gridModel)
             Djs.fetchDashboardCompletedSales(fetchCompletedSalesRequest,    globalModels.gridModel)
             Djs.fetchDashboardLast10Sales(fetchLast10SalesDataRequest,      root.salesModel)

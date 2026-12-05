@@ -20,7 +20,26 @@ public:
                                       const QVariantMap &payments = {},
                                       const QVariantMap &business = {});
 
+    Q_INVOKABLE QString saveSalePdf(const QVariantMap &sale,
+                                    const QVariantList &products = {},
+                                    const QVariantMap &payments = {},
+                                    const QVariantMap &business = {});
+
+    Q_INVOKABLE QString savePriceListPdf(const QVariantList &products = {},
+                                         const QVariantMap &business = {});
+
+    Q_INVOKABLE bool reprintLast();
+
     Q_INVOKABLE bool hasDefaultPrinter() const;
+
+private:
+    QString saleHtml(const QVariantMap &sale,
+                     const QVariantList &products,
+                     const QVariantMap &payments,
+                     const QVariantMap &business) const;
+    QString writePdf(const QString &html, const QString &fileName) const;
+
+    QString m_lastHtml;
 };
 
 #endif // RECEIPTPRINTER_H

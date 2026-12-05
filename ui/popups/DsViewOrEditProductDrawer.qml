@@ -475,8 +475,8 @@ DsDrawer {
     }
 
     function deleteItem() {
-        // Check for permissions before proceeding ...
-        if(!dsPermissionManager.canDeleteInventory) {
+        // Archive keeps sale history. Stock managers can update the catalog.
+        if(!dsPermissionManager.canUpdateInventory) {
             toast.error(qsTr("Seems you don't have access to this feature, check with your admin!"))
             return;
         }
@@ -487,17 +487,19 @@ DsDrawer {
         }
 
         deleteproductrequest.clear()
-        deleteproductrequest.path = `/api/collections/product/records/${dataModel.id}`
+        deleteproductrequest.method = "POST"
+        deleteproductrequest.path = "/fn/product-archive"
+        deleteproductrequest.body = { id: dataModel.id }
         var res = deleteproductrequest.send();
 
-        if(res.status===204) {
+        if(res.status===200) {
             var item = `"${dataModel.unit} ${dataModel.name}" `
             clearInputs()
 
             // Emit product delete success
             root.productDeleted();
             root.isEditing = false;
-            toast.success(item + qsTr("deleted successfully!"))
+            toast.success(item + qsTr("archived. Past sales stay intact."))
             closePopupDelayTimer.restart()
         } else {
             toast.error(qsTr("We encountered an error") + `: ${Utils.error(res)}`)

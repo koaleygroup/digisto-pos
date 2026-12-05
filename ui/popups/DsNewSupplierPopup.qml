@@ -126,7 +126,7 @@ Popup {
 
     Requests {
         id: addproductrequest
-        path: "/api/collections/suppliers/records"
+        path: "/fn/supplier-save"
         baseUrl: dsController.baseUrl
         token: dsController.token
         method: "POST"

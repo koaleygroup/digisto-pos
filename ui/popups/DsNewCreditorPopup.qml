@@ -158,7 +158,7 @@ Popup {
 
     Requests {
         id: addcreditorrequest
-        path: "/api/collections/creditors/records"
+        path: "/fn/creditor-save"
         baseUrl: dsController.baseUrl
         token: dsController.token
         method: "POST"
