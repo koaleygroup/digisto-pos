@@ -2,9 +2,9 @@ name: Linux AppImage
 
 on:
   push:
-    branches: [master]
-  pull_request:
-  workflow_dispatch:
+    tags:
+      - "v*"
+      - "[0-9]*"
 
 jobs:
   appimage:
