@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic
+import QtQuick.Controls as Controls
 import QtQuick.Layouts
 import QtQuick.Dialogs
 import Qt.labs.platform
@@ -273,6 +274,9 @@ DsPopup {
 
     DsNewSupplierPopup {
         id: newsupplierpopup
+        parent: Controls.Overlay.overlay
+        x: Math.round((parent.width - width) / 2)
+        y: Math.round((parent.height - height) / 2)
         onSupplierAdded: getSuppliers()
     }
 }

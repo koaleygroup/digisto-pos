@@ -66,14 +66,6 @@ DsPopup {
                     height: 1
                 }
 
-                DsButton {
-                    visible: dsPermissionManager.canCreateSupply
-                    enabled: dsPermissionManager.canCreateSupply
-                    iconType: IconType.tablePlus
-                    text: qsTr("Goods in")
-                    onClicked: newsupplypopup.open()
-                }
-
                 DsIconButton {
                     iconType: IconType.x
                     textColor: Theme.txtPrimaryColor
@@ -327,11 +319,6 @@ DsPopup {
             showMessage(qsTr("Receipts"),
                         `${res.status.toString()} - ${res.data.message}`)
         }
-    }
-
-    // New Supply Addition
-    DsNewSupplyPopup {
-        id: newsupplypopup
     }
 
     // MessageBox popup for warnings/errors/info
