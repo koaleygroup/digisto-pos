@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Digisto POS
+Comment=Point of sale and inventory
+Exec=digisto-pos
+Icon=digisto-pos
+Categories=Office;Finance;
+Terminal=false
+StartupWMClass=digisto-pos

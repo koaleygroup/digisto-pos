@@ -18,6 +18,16 @@ set(MantisBase_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../3rdParty/mantisbase/cmake)
 find_package(MantisBase REQUIRED)
 target_link_libraries(digisto-mb PRIVATE mantisbase::shared)
 
+include(GNUInstallDirs)
+set_target_properties(digisto-mb PROPERTIES
+    INSTALL_RPATH "$ORIGIN"
+)
+install(TARGETS digisto-mb
+    LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+)
+get_target_property(_MB_SHARED_LIB mantisbase::shared IMPORTED_LOCATION)
+install(FILES "${_MB_SHARED_LIB}" DESTINATION ${CMAKE_INSTALL_LIBDIR})
+
 target_link_libraries(digisto-mb
     PRIVATE
     Qt6::Core

@@ -6,6 +6,16 @@ import "../controls"
 
 DsDrawer {
     id: root
+    title: qsTr("Promotions")
+
+    footerActions: DsButton {
+        text: qsTr("Save promotion")
+        enabled: dsPermissionManager.hasPermission("promotions", "create") || dsPermissionManager.canUpdateInventory
+        bgColor: Theme.successColor
+        textColor: Theme.baseColor
+        Layout.alignment: Qt.AlignVCenter
+        onClicked: savePromotion()
+    }
 
     ListModel { id: promoModel }
 
@@ -26,8 +36,11 @@ DsDrawer {
     }
 
     Column {
-        width: parent.width
         spacing: Theme.smSpacing
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.margins: Theme.baseSpacing
 
         DsLabel {
             width: parent.width
@@ -68,12 +81,6 @@ DsDrawer {
             id: targetsInput
             width: parent.width
             label: qsTr("Targets, comma separated")
-        }
-
-        DsButton {
-            text: qsTr("Save promotion")
-            enabled: dsPermissionManager.hasPermission("promotions", "create") || dsPermissionManager.canUpdateInventory
-            onClicked: savePromotion()
         }
 
         Repeater {

@@ -44,42 +44,12 @@ DsDrawer {
         property var payments: []
     }
 
-    contentItem: Item {
-        anchors.fill: parent
+    title: qsTr("Sale View")
+    crumb: `${orgCurrency.symbol} ${Utils.commafy(internal.totals)}`
 
-        ColumnLayout {
+    ColumnLayout {
             anchors.fill: parent
             spacing: Theme.smSpacing
-
-            RowLayout {
-                Layout.fillWidth: true
-                Layout.preferredHeight: Theme.lgBtnHeight
-                Layout.leftMargin: Theme.baseSpacing
-                Layout.rightMargin: Theme.baseSpacing
-                Layout.topMargin: Theme.smSpacing
-                spacing: Theme.smSpacing
-
-                DsLabel {
-                    fontSize: Theme.h1
-                    color: Theme.txtHintColor
-                    text: qsTr("Sale View")
-                    Layout.alignment: Qt.AlignVCenter
-                }
-
-                DsLabel {
-                    fontSize: Theme.h1
-                    color: Theme.txtHintColor
-                    text: qsTr("/")
-                    Layout.alignment: Qt.AlignVCenter
-                }
-
-                DsLabel {
-                    fontSize: Theme.h1
-                    color: Theme.txtHintColor
-                    text: `${orgCurrency.symbol} ${Utils.commafy(internal.totals)}`
-                    Layout.alignment: Qt.AlignVCenter
-                }
-            }
 
             DsLabel {
                 color: Theme.txtPrimaryColor
@@ -205,5 +175,4 @@ DsDrawer {
                 }
             }
         }
-    }
 }

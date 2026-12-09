@@ -71,6 +71,8 @@ CMakeLists.txt.user*
 # build directory
 build
 *build*/
+dist/
+*.AppImage
 
 # Generated config file
 .idea/

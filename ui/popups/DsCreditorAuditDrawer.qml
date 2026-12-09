@@ -14,52 +14,25 @@ DsDrawer {
 
     signal requestRepayment(var creditor)
 
+    title: qsTr("Credit Audit")
+    subtitle: creditor ? (creditor.name || "") : ""
+
+    footerActions: DsButton {
+        visible: !!creditor
+        enabled: dsPermissionManager.canUpdateCreditors
+        text: qsTr("Record Repayment")
+        iconType: IconType.receiptRefund
+        bgColor: Theme.baseColor
+        borderWidth: 1
+        borderColor: Theme.baseAlt3Color
+        Layout.alignment: Qt.AlignVCenter
+        onClicked: root.requestRepayment(creditor)
+    }
+
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: Theme.baseSpacing
         spacing: Theme.smSpacing
-
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: Theme.xsSpacing
-
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: 2
-
-                DsLabel {
-                    text: qsTr("Credit Audit")
-                    fontSize: Theme.h1
-                    color: Theme.txtHintColor
-                }
-
-                DsLabel {
-                    text: creditor ? (creditor.name || "") : ""
-                    fontSize: Theme.h2
-                    color: Theme.txtPrimaryColor
-                    Layout.fillWidth: true
-                    elide: DsLabel.ElideRight
-                }
-            }
-
-            DsButton {
-                visible: !!creditor
-                enabled: dsPermissionManager.canUpdateCreditors
-                text: qsTr("Record Repayment")
-                iconType: IconType.receiptRefund
-                onClicked: root.requestRepayment(creditor)
-            }
-
-            DsIconButton {
-                iconType: IconType.x
-                textColor: Theme.txtPrimaryColor
-                bgColor: "transparent"
-                bgHover: withOpacity(Theme.baseAlt1Color, 0.8)
-                bgDown: withOpacity(Theme.baseAlt1Color, 0.6)
-                radius: height/2
-                onClicked: root.close()
-            }
-        }
 
         RowLayout {
             Layout.fillWidth: true

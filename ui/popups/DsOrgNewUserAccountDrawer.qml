@@ -18,34 +18,22 @@ DsDrawer {
 
     signal userAdded()
 
-    contentItem: Item {
-        anchors.fill: parent
+    title: qsTr("Create New Account")
 
-        ColumnLayout {
+    footerActions: DsButton {
+        busy: request.running
+        enabled: !request.running
+        text: qsTr("Create Account")
+        bgColor: Theme.successColor
+        textColor: Theme.baseColor
+        Layout.alignment: Qt.AlignVCenter
+
+        onClicked: addUser()
+    }
+
+    ColumnLayout {
             anchors.fill: parent
             spacing: Theme.smSpacing
-
-            RowLayout {
-                Layout.fillWidth: true
-                Layout.preferredHeight: Theme.lgBtnHeight
-                Layout.leftMargin: Theme.baseSpacing
-                Layout.rightMargin: Theme.baseSpacing
-                Layout.topMargin: Theme.smSpacing
-                spacing: Theme.smSpacing
-
-                DsLabel {
-                    fontSize: Theme.h1
-                    color: Theme.txtHintColor
-                    text: qsTr("Create New Account")
-                    Layout.alignment: Qt.AlignVCenter
-                    Layout.fillWidth: true
-                }
-
-                Item {
-                    Layout.fillWidth: true
-                    height: 1
-                }
-            }
 
             DsLabel {
                 color: Theme.txtPrimaryColor
@@ -114,22 +102,9 @@ DsDrawer {
                         model: globalModels.rolesModel
                         placeholderText: qsTr("No role selected")
                     }
-
-                    DsButton {
-                        width: col.width
-                        busy: request.running
-                        enabled: !request.running
-                        text: qsTr("Create Account")
-                        bgColor: Theme.successColor
-                        textColor: Theme.baseColor
-                        Layout.alignment: Qt.AlignVCenter
-
-                        onClicked: addUser()
-                    }
                 }
             }
         }
-    }
 
     Requests {
         id: request

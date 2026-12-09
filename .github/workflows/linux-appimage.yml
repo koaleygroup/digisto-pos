@@ -1,0 +1,48 @@
+name: Linux AppImage
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  appimage:
+    name: x86_64 Release AppImage
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install MantisBase system packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libpq-dev \
+            uuid-dev \
+            libcups2 \
+            libfuse2 \
+            file \
+            curl \
+            ca-certificates
+
+      - name: Install Qt 6.12.1
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: "6.12.1"
+          host: linux
+          target: desktop
+          arch: linux_gcc_64
+          modules: qt5compat qtwayland qtwebview qtsvg qtimageformats
+          cache: true
+          install-deps: true
+
+      - name: Build Release AppImage
+        run: packaging/make-appimage.sh
+
+      - name: Upload AppImage
+        uses: actions/upload-artifact@v4
+        with:
+          name: Digisto-POS-x86_64
+          path: dist/*.AppImage
+          if-no-files-found: error

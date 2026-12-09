@@ -17,6 +17,8 @@ find_package(
 
 qt_standard_project_setup()
 
+include(GNUInstallDirs)
+
 set(CMAKE_AUTORCC ON)
 
 set(SOURCES
@@ -49,6 +51,7 @@ set_target_properties(digisto-pos PROPERTIES
     MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}
     MACOSX_BUNDLE TRUE
     WIN32_EXECUTABLE TRUE
+    INSTALL_RPATH "$ORIGIN/../${CMAKE_INSTALL_LIBDIR}"
 )
 
 # wolfSSL legacy compat macros (Md5, Sha, ...) collide with
@@ -68,7 +71,6 @@ add_subdirectory(digisto-mb)
 target_link_libraries(digisto-pos PRIVATE digisto-mb)
 
 
-include(GNUInstallDirs)
 install(TARGETS digisto-pos
     BUNDLE DESTINATION .
     LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}

@@ -15,15 +15,25 @@ DsButton {
     // Signal emitted when the current menu index changes
     signal currentMenuChanged(index: var)
 
-    // Open the menu popup options when we hover over the button
-    onClicked: if(hovered) popup.open()
+    // Opens upward when the menu would otherwise leave the window,
+    // which happens for actions placed in a drawer footer.
+    property bool opensUpward: false
+
+    onClicked: {
+        if (!hovered)
+            return
+        var popupHeight = menulv.height + Theme.smSpacing / 2
+        var bottom = mapToItem(mainApp, 0, height + Theme.smSpacing / 2 + popupHeight).y
+        opensUpward = bottom > mainApp.height - Theme.smSpacing
+        popup.open()
+    }
 
     Popup {
         id: popup
         implicitWidth: Math.max(200, root.width) + Theme.smSpacing
         height: menulv.height + Theme.smSpacing/2
         x: root.width - popup.width
-        y: root.height + Theme.smSpacing
+        y: root.opensUpward ? -height - Theme.smSpacing / 2 : root.height + Theme.smSpacing / 2
 
         background: Item {
             Rectangle {

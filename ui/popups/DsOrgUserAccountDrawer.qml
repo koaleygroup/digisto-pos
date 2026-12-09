@@ -22,94 +22,117 @@ DsDrawer {
     // Accounts Model
     property ListModel datamodel: ListModel{}
 
-    ColumnLayout {
-        anchors.fill: parent
-        spacing: Theme.smSpacing
+    title: qsTr("Organization")
+    crumb: qsTr("Users")
 
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.preferredHeight: Theme.lgBtnHeight
-            Layout.leftMargin: Theme.baseSpacing
-            Layout.rightMargin: Theme.baseSpacing
-            Layout.topMargin: Theme.smSpacing
-            spacing: Theme.smSpacing
+    headerTrailing: DsIconButton {
+        enabled: !getaccountsrequest.running
+        iconType: IconType.reload
+        textColor: Theme.txtPrimaryColor
+        bgColor: "transparent"
+        bgHover: withOpacity(Theme.baseAlt1Color, 0.8)
+        bgDown: withOpacity(Theme.baseAlt1Color, 0.6)
+        radius: height/2
+        Layout.alignment: Qt.AlignVCenter
 
-            DsLabel {
-                fontSize: Theme.h1
-                color: Theme.txtHintColor
-                text: qsTr("Organization")
-                Layout.alignment: Qt.AlignVCenter
+        onClicked: getTellers()
+    }
+
+    footerLeading: DsBusyIndicator {
+        width: Theme.btnHeight
+        height: Theme.btnHeight
+        running: getaccountsrequest.running
+        visible: running
+        Layout.alignment: Qt.AlignVCenter
+    }
+
+    footerActions: [
+        DsLabel {
+            text: qsTr("Total Items  ") + `${totalItems}  `
+            color: Theme.txtHintColor
+            fontSize: Theme.smFontSize
+            Layout.alignment: Qt.AlignVCenter
+        },
+        DsIconButton {
+            enabled: pageNo>1 && !getaccountsrequest.running
+            iconType: IconType.arrowLeft
+            textColor: Theme.txtPrimaryColor
+            bgColor: "transparent"
+            bgHover: withOpacity(Theme.baseAlt2Color, 0.8)
+            bgDown: withOpacity(Theme.baseAlt3Color, 0.6)
+            Layout.alignment: Qt.AlignVCenter
+
+            onClicked: {
+                pageNo -= 1
+                getTellers()
+            }
+        },
+        DsLabel {
+            text: `${pageNo} / ${totalPages}`
+            color: Theme.txtHintColor
+            fontSize: Theme.smFontSize
+            Layout.alignment: Qt.AlignVCenter
+        },
+        DsIconButton {
+            enabled: pageNo<totalPages && !getaccountsrequest.running
+            iconType: IconType.arrowRight
+            textColor: Theme.txtPrimaryColor
+            bgColor: "transparent"
+            bgHover: withOpacity(Theme.baseAlt2Color, 0.8)
+            bgDown: withOpacity(Theme.baseAlt3Color, 0.6)
+            Layout.alignment: Qt.AlignVCenter
+
+            onClicked: {
+                pageNo += 1
+                getTellers()
+            }
+        },
+        DsMenu {
+            id: accountsMenu
+            iconType: IconType.pencilCog
+            text: qsTr("Account Options")
+            bgColor: Theme.baseColor
+            borderWidth: 1
+            borderColor: Theme.baseAlt3Color
+            Layout.alignment: Qt.AlignVCenter
+            Layout.leftMargin: Theme.xsSpacing
+
+            Component.onCompleted: {
+                menuModel.clear()
+                menuModel.append({type: "", icon: IconType.usersPlus,
+                                     label: qsTr("New User")})
+                menuModel.append({type: "spacer" })
+                menuModel.append({type: "", icon: IconType.userCog,
+                                     label: qsTr("Account Settings")})
             }
 
-            DsLabel {
-                fontSize: Theme.h1
-                color: Theme.txtHintColor
-                text: qsTr("/")
-                Layout.alignment: Qt.AlignVCenter
-            }
+            onCurrentMenuChanged: (ind) => accountsMenuIndexChanged(ind)
 
-            DsLabel {
-                fontSize: Theme.h2
-                color: Theme.txtPrimaryColor
-                text: qsTr("Users")
-                Layout.alignment: Qt.AlignVCenter
-            }
+            function accountsMenuIndexChanged(index) {
+                switch(index) {
+                case 0: {
+                    if(!dsPermissionManager.canCreateUserAccounts) {
+                        showPermissionDeniedWarning(toast)
+                        return
+                    }
 
-            DsIconButton {
-                enabled: !getaccountsrequest.running
-                iconType: IconType.reload
-                textColor: Theme.txtPrimaryColor
-                bgColor: "transparent"
-                bgHover: withOpacity(Theme.baseAlt1Color, 0.8)
-                bgDown: withOpacity(Theme.baseAlt1Color, 0.6)
-                radius: height/2
-                Layout.alignment: Qt.AlignVCenter
+                    newuserDrawer.open()
 
-                onClicked: getTellers()
-            }
-
-            Item {
-                Layout.fillWidth: true
-                height: 1
-            }
-
-            DsMenu {
-                id: accountsMenu
-                iconType: IconType.pencilCog
-                text: qsTr("Account Options")
-
-                Component.onCompleted: {
-                    menuModel.clear()
-                    menuModel.append({type: "", icon: IconType.usersPlus,
-                                         label: qsTr("New User")})
-                    menuModel.append({type: "spacer" })
-                    menuModel.append({type: "", icon: IconType.userCog,
-                                         label: qsTr("Account Settings")})
+                    break;
                 }
 
-                onCurrentMenuChanged: (ind) => accountsMenuIndexChanged(ind)
-
-                function accountsMenuIndexChanged(index) {
-                    switch(index) {
-                    case 0: {
-                        if(!dsPermissionManager.canCreateUserAccounts) {
-                            showPermissionDeniedWarning(toast)
-                            return
-                        }
-
-                        newuserDrawer.open()
-
-                        break;
-                    }
-
-                    case 2: {
-                        toast.warning("Sorry, we've not implemented this feature yet!")
-                        break;
-                    }
-                    }
+                case 2: {
+                    toast.warning("Sorry, we've not implemented this feature yet!")
+                    break;
+                }
                 }
             }
         }
+    ]
+
+    ColumnLayout {
+        anchors.fill: parent
+        spacing: Theme.smSpacing
 
         DsSearchInputNoPopup {
             id: dsSearchInput
@@ -119,6 +142,7 @@ DsDrawer {
             Layout.fillWidth: true
             Layout.leftMargin: Theme.baseSpacing
             Layout.rightMargin: Theme.baseSpacing
+            Layout.topMargin: Theme.xsSpacing
 
             onAccepted: getTellers()
         }
@@ -160,68 +184,6 @@ DsDrawer {
             }
         }
 
-        Item {
-            Layout.fillWidth: true
-            Layout.preferredHeight: Theme.btnHeight
-            Layout.bottomMargin: Theme.baseSpacing
-
-            DsBusyIndicator {
-                width: Theme.btnHeight
-                height: Theme.btnHeight
-                running: getaccountsrequest.running
-                visible: running
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.left: parent.left
-            }
-
-            Row {
-                spacing: Theme.btnRadius
-                anchors.right: parent.right
-                anchors.rightMargin: Theme.baseSpacing
-
-                DsLabel {
-                    text: qsTr("Total Items  ") + `${totalItems}  `
-                    color: Theme.txtHintColor
-                    fontSize: Theme.smFontSize
-                    anchors.verticalCenter: parent.verticalCenter
-                }
-
-                DsIconButton {
-                    enabled: pageNo>1 && !getaccountsrequest.running
-                    iconType: IconType.arrowLeft
-                    textColor: Theme.txtPrimaryColor
-                    bgColor: "transparent"
-                    bgHover: withOpacity(Theme.baseAlt1Color, 0.8)
-                    bgDown: withOpacity(Theme.baseAlt1Color, 0.6)
-
-                    onClicked: {
-                        pageNo -= 1
-                        getTellers()
-                    }
-                }
-
-                DsLabel {
-                    text: `${pageNo} / ${totalPages}`
-                    color: Theme.txtHintColor
-                    fontSize: Theme.smFontSize
-                    anchors.verticalCenter: parent.verticalCenter
-                }
-
-                DsIconButton {
-                    enabled: pageNo<totalPages && !getaccountsrequest.running
-                    iconType: IconType.arrowRight
-                    textColor: Theme.txtPrimaryColor
-                    bgColor: "transparent"
-                    bgHover: withOpacity(Theme.baseAlt1Color, 0.8)
-                    bgDown: withOpacity(Theme.baseAlt1Color, 0.6)
-
-                    onClicked: {
-                        pageNo += 1
-                        getTellers()
-                    }
-                }
-            }
-        }
     }
 
     ListModel {

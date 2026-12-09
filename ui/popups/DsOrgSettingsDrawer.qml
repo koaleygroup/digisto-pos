@@ -14,6 +14,35 @@ DsDrawer {
     signal reloadOrganization()
     property bool fetchOrganizationInProgess: false
 
+    title: qsTr("Organization")
+    crumb: qsTr("Settings")
+
+    headerTrailing: DsIconButton {
+        enabled: !fetchOrganizationInProgess
+        iconType: IconType.reload
+        textColor: Theme.txtPrimaryColor
+        bgColor: "transparent"
+        bgHover: withOpacity(Theme.baseAlt1Color, 0.8)
+        bgDown: withOpacity(Theme.baseAlt1Color, 0.6)
+        radius: height/2
+        Layout.alignment: Qt.AlignVCenter
+
+        onClicked: reloadOrganization()
+    }
+
+    footerActions: DsButton {
+        enabled: internal.orgDetailsEdited && !request.running
+        visible: internal.orgDetailsEdited && dsPermissionManager.canUpdateOrganization
+        iconType: IconType.pencilCheck
+        busy: request.running
+        text: qsTr("Update Organization")
+        bgColor: Theme.successColor
+        textColor: Theme.baseColor
+        Layout.alignment: Qt.AlignVCenter
+
+        onClicked: updateOrganization()
+    }
+
     QtObject {
         id: internal
 
@@ -29,76 +58,14 @@ DsDrawer {
         anchors.fill: parent
         spacing: Theme.smSpacing
 
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.preferredHeight: Theme.lgBtnHeight
-            Layout.leftMargin: Theme.baseSpacing
-            Layout.rightMargin: Theme.baseSpacing
-            Layout.topMargin: Theme.smSpacing
-            spacing: Theme.smSpacing
-
-            DsLabel {
-                fontSize: Theme.h1
-                color: Theme.txtHintColor
-                text: qsTr("Organization")
-                Layout.alignment: Qt.AlignVCenter
-            }
-
-            DsLabel {
-                fontSize: Theme.h1
-                color: Theme.txtHintColor
-                text: qsTr("/")
-                Layout.alignment: Qt.AlignVCenter
-            }
-
-            DsLabel {
-                fontSize: Theme.h2
-                color: Theme.txtPrimaryColor
-                text: qsTr("Settings")
-                Layout.alignment: Qt.AlignVCenter
-            }
-
-            DsIconButton {
-                enabled: !fetchOrganizationInProgess
-                iconType: IconType.reload
-                textColor: Theme.txtPrimaryColor
-                bgColor: "transparent"
-                bgHover: withOpacity(Theme.baseAlt1Color, 0.8)
-                bgDown: withOpacity(Theme.baseAlt1Color, 0.6)
-                radius: height/2
-                Layout.alignment: Qt.AlignVCenter
-
-                onClicked: reloadOrganization()
-            }
-
-            Item {
-                Layout.fillWidth: true
-                height: 1
-            }
-
-            DsButton {
-                enabled: internal.orgDetailsEdited && !request.running
-                visible: internal.orgDetailsEdited && dsPermissionManager.canUpdateOrganization
-                opacity: visible ? 1 : 0
-                iconType: IconType.pencilCheck
-                busy: request.running
-                text: qsTr("Update Organization")
-                bgColor: Theme.successColor
-                textColor: Theme.baseColor
-                Layout.alignment: Qt.AlignVCenter
-
-                Behavior on opacity { OpacityAnimator { easing.type: Easing.InOutQuad }}
-
-                onClicked: updateOrganization()
-            }
-        }
-
         DsSettingsStackPage {
             id: scrollview
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.leftMargin: Theme.baseSpacing
             Layout.rightMargin: Theme.baseSpacing
+            Layout.topMargin: Theme.xsSpacing
+            Layout.bottomMargin: Theme.xsSpacing
 
             // Organization Details
             DsSettingsCard {

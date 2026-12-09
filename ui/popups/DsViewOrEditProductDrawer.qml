@@ -80,115 +80,102 @@ DsDrawer {
         property alias tags: categoryinput.dataModel
     }
 
-    contentItem: Item {
-        anchors.fill: parent
+    title: dataModel ? qsTr("Product View") : qsTr("Create Product")
 
-        RowLayout {
-            id: toolbar
-            spacing: Theme.xsSpacing/2
-            height: Theme.lgBtnHeight
-            width: parent.width - 2*Theme.baseSpacing
-            anchors.horizontalCenter: parent.horizontalCenter
+    footerActions: [
+        DsMenu {
+            iconType: IconType.pencilCog
+            text: qsTr("Options")
+            visible: root.dataModel && !root.isEditing
+            bgColor: Theme.baseColor
+            borderWidth: 1
+            borderColor: Theme.baseAlt3Color
+            Layout.alignment: Qt.AlignVCenter
 
-            DsLabel {
-                fontSize: Theme.h1
-                color: Theme.txtHintColor
-                text: root.dataModel ? qsTr("Product View") : qsTr("Create Product")
-                Layout.alignment: Qt.AlignVCenter
+            Component.onCompleted: {
+                menuModel.clear()
+
+                menuModel.append({
+                                     label: qsTr("Edit Product"),
+                                     icon: IconType.databaseEdit
+                                 })
+
+                menuModel.append({
+                                     type: "spacer"
+                                 })
+
+                menuModel.append({
+                                     label: qsTr("Delete Product"),
+                                     icon: IconType.databaseX,
+                                     options: { textColor: Theme.dangerColor }
+                                 })
             }
 
-            Item {
-                Layout.fillWidth: true
-                height: 1
-            }
+            onCurrentMenuChanged: (ind) => handleDropDownMenuIndexChange(ind)
 
-            // Product Action Options
-            DsMenu {
-                iconType: IconType.pencilCog
-                text: qsTr("Options")
-                visible: root.dataModel && !root.isEditing
+            function handleDropDownMenuIndexChange(index) {
+                switch(index) {
+                case 0: {
+                    if(!dsPermissionManager.canUpdateInventory) {
+                        showPermissionDeniedWarning(toast)
+                        return
+                    }
 
-                Component.onCompleted: {
-                    menuModel.clear()
-
-                    menuModel.append({
-                                         label: qsTr("Edit Product"),
-                                         icon: IconType.databaseEdit
-                                     })
-
-                    menuModel.append({
-                                         type: "spacer"
-                                     })
-
-                    menuModel.append({
-                                         label: qsTr("Delete Product"),
-                                         icon: IconType.databaseX,
-                                         options: { textColor: Theme.dangerColor }
-                                     })
+                    root.isEditing=true
+                    break
                 }
 
-                onCurrentMenuChanged: (ind) => handleDropDownMenuIndexChange(ind)
+                // case 1: is a separator
 
-                function handleDropDownMenuIndexChange(index) {
-                    switch(index) {
-                    case 0: {
-                        if(!dsPermissionManager.canUpdateInventory) {
-                            showPermissionDeniedWarning(toast)
-                            return
-                        }
-
-                        root.isEditing=true
-                        break
+                case 2: {
+                    if(!dsPermissionManager.canDeleteInventory) {
+                        showPermissionDeniedWarning(toast)
+                        return
                     }
 
-                    // case 1: is a separator
-
-                    case 2: {
-                        if(!dsPermissionManager.canDeleteInventory) {
-                            showPermissionDeniedWarning(toast)
-                            return
-                        }
-
-                        dialog.open()
-                        break
-                    }
-                    }
+                    dialog.open()
+                    break
+                }
                 }
             }
+        },
 
+        DsButton {
+            busy: updateproductrequest.running
+            text: qsTr("Update Item")
+            iconType: IconType.databaseEdit
+            enabled: dsPermissionManager.canUpdateInventory
+            visible: internal.toEdit && root.dataModel
+            bgColor: Theme.baseColor
+            borderWidth: 1
+            borderColor: Theme.baseAlt3Color
+            Layout.alignment: Qt.AlignVCenter
 
-            // Update item button, visible when updating item
-            DsButton {
-                busy: updateproductrequest.running
-                text: qsTr("Update Item")
-                iconType: IconType.databaseEdit
-                enabled: dsPermissionManager.canUpdateInventory
-                visible: internal.toEdit && root.dataModel
-                Layout.alignment: Qt.AlignVCenter
+            onClicked: updateItem()
+        },
 
-                onClicked: updateItem()
-            }
+        DsButton {
+            busy: addproductrequest.running
+            text: qsTr("Add Item")
+            iconType: IconType.databasePlus
+            enabled: dsPermissionManager.canCreateInventory
+            visible: root.isEditing && !root.dataModel
+            bgColor: Theme.baseColor
+            borderWidth: 1
+            borderColor: Theme.baseAlt3Color
+            Layout.alignment: Qt.AlignVCenter
 
-            // Add item button, visible when only creating item
-            DsButton {
-                busy: addproductrequest.running
-                text: qsTr("Add Item")
-                iconType: IconType.databasePlus
-                enabled: dsPermissionManager.canCreateInventory
-                visible: root.isEditing && !root.dataModel
-                Layout.alignment: Qt.AlignVCenter
-
-                onClicked: addItem()
-            }
+            onClicked: addItem()
         }
+    ]
 
-        ScrollView {
+    ScrollView {
             id: sv
-            anchors.top: toolbar.bottom
+            anchors.top: parent.top
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: parent.bottom
-            anchors.bottomMargin: root.isEditing ? 100 : Theme.smSpacing
+            anchors.bottomMargin: Theme.baseSpacing
 
             function scrollToTop() {
                 sv.contentItem.contentY = 0
@@ -332,7 +319,6 @@ DsDrawer {
                 }
             }
         }
-    }
 
     // Native file dialog to allow picking of image thumbnails
     //  - If a picture is selected, we sanitize the path and

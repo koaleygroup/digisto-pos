@@ -8,6 +8,7 @@ DsDrawer {
     id: root
     width: mainApp.width * 0.9
     modal: true
+    title: qsTr("Admin")
 
     property bool webviewLoading: false
     property real webviewLoadingProgress: 0

@@ -32,48 +32,38 @@ DsDrawer {
         property bool edited: false
     }
 
-    contentItem: Item {
-        anchors.fill: parent
+    title: qsTr("User Account")
 
-        ColumnLayout {
+    footerLeading: DsButton {
+        visible: !internal.isMyAccount &&
+                 dsPermissionManager.canDeleteUserAccounts
+        iconType: IconType.userMinus
+        busy: request.running && internal.requestType==="deleteAccount"
+        enabled: !request.running
+        text: qsTr("Delete Account")
+        bgColor: Theme.dangerColor
+        textColor: Theme.baseColor
+        Layout.alignment: Qt.AlignVCenter
+
+        onClicked: dialog.open()
+    }
+
+    footerActions: DsButton {
+        visible: !internal.isMyAccount && internal.edited &&
+                 dsPermissionManager.canUpdateUserAccounts
+        busy: request.running && internal.requestType==="updateUser"
+        enabled: !request.running
+        text: qsTr("Update User")
+        bgColor: Theme.successColor
+        textColor: Theme.baseColor
+        Layout.alignment: Qt.AlignVCenter
+
+        onClicked: updateUser()
+    }
+
+    ColumnLayout {
             anchors.fill: parent
             spacing: Theme.smSpacing
-
-            RowLayout {
-                Layout.fillWidth: true
-                Layout.preferredHeight: Theme.lgBtnHeight
-                Layout.leftMargin: Theme.baseSpacing
-                Layout.rightMargin: Theme.baseSpacing
-                Layout.topMargin: Theme.smSpacing
-                spacing: Theme.smSpacing
-
-                DsLabel {
-                    fontSize: Theme.h1
-                    color: Theme.txtHintColor
-                    text: qsTr("User Account")
-                    Layout.alignment: Qt.AlignVCenter
-                    Layout.fillWidth: true
-                }
-
-                Item {
-                    Layout.fillWidth: true
-                    height: 1
-                }
-
-                DsButton {
-                    visible: !internal.isMyAccount &&
-                             dsPermissionManager.canDeleteUserAccounts
-                    iconType: IconType.userMinus
-                    busy: request.running && internal.requestType==="deleteAccount"
-                    enabled: !request.running
-                    text: qsTr("Delete Account")
-                    bgColor: Theme.dangerColor
-                    textColor: Theme.baseColor
-                    Layout.alignment: Qt.AlignVCenter
-
-                    onClicked: dialog.open()
-                }
-            }
 
             Rectangle {
                 width: scrollview.width
@@ -177,25 +167,9 @@ DsDrawer {
                         onCurrentIndexChanged: if(internal.loaded)
                                                    internal.edited=true
                     }
-
-                    DsButton {
-                        visible: !internal.isMyAccount && internal.edited &&
-                                 dsPermissionManager.canUpdateUserAccounts
-                        width: parent.width
-                        busy: request.running &&
-                              internal.requestType==="updateUser"
-                        enabled: !request.running
-                        text: qsTr("Update User")
-                        bgColor: Theme.successColor
-                        textColor: Theme.baseColor
-                        Layout.alignment: Qt.AlignVCenter
-
-                        onClicked: updateUser()
-                    }
                 }
             }
         }
-    }
 
     Requests {
         id: request
