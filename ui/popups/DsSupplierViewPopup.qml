@@ -7,13 +7,11 @@ import app.digisto.modules
 
 import "../controls"
 
-Popup {
+DsPopup {
     id: root
     width: mainApp.width * 0.7
     height: mainApp.height * 0.7
     modal: true
-    x: (mainApp.width-width)/2
-    y: (mainApp.height-height)/2
     closePolicy: Popup.NoAutoClose
 
     property real pageNo: 1
@@ -47,20 +45,6 @@ Popup {
 
                 DsLabel {
                     fontSize: Theme.h1
-                    color: Theme.txtHintColor
-                    text: qsTr("Inventory")
-                    Layout.alignment: Qt.AlignVCenter
-                }
-
-                DsLabel {
-                    fontSize: Theme.h1
-                    color: Theme.txtHintColor
-                    text: qsTr("/")
-                    Layout.alignment: Qt.AlignVCenter
-                }
-
-                DsLabel {
-                    fontSize: Theme.h2
                     color: Theme.txtPrimaryColor
                     text: qsTr("Suppliers")
                     Layout.alignment: Qt.AlignVCenter

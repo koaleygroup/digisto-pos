@@ -104,14 +104,14 @@ DsPage {
 
             DsButton {
                 visible: dsPermissionManager.canViewSupply
-                iconType: IconType.playlistAdd
+                iconType: IconType.truckDelivery
                 text: qsTr("Suppliers")
                 onClicked: handleInventoryMenuChanged("suppliers")
             }
 
             DsButton {
                 visible: dsPermissionManager.canViewSupply
-                iconType: IconType.fileSpreadsheet
+                iconType: IconType.receipt
                 text: qsTr("Receipts")
                 onClicked: handleInventoryMenuChanged("supply-history")
             }

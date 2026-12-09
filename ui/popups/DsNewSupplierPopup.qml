@@ -7,13 +7,11 @@ import app.digisto.modules
 
 import "../controls"
 
-Popup {
+DsPopup {
     id: root
     width: 700
     height: 400
     modal: true
-    x: (mainApp.width-width)/2
-    y: (mainApp.height-height)/2
     closePolicy: Popup.NoAutoClose
 
     signal supplierAdded()

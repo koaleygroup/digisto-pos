@@ -5,13 +5,11 @@ import app.digisto.modules
 
 import "../controls"
 
-Popup {
+DsPopup {
     id: root
     width: mainApp.width * 0.7
     height: mainApp.height * 0.7
     modal: true
-    x: (mainApp.width-width)/2
-    y: (mainApp.height-height)/2
     closePolicy: Popup.NoAutoClose
 
     property real pageNo: 1
@@ -23,7 +21,6 @@ Popup {
     property bool sortAsc: true
 
     property ListModel datamodel: ListModel{}
-    property real xOffset: mapToGlobal(0,0).x
 
     background: Rectangle {
         color: Theme.bodyColor
@@ -46,22 +43,8 @@ Popup {
 
                 DsLabel {
                     fontSize: Theme.h1
-                    color: Theme.txtHintColor
-                    text: qsTr("Inventory")
-                    Layout.alignment: Qt.AlignVCenter
-                }
-
-                DsLabel {
-                    fontSize: Theme.h1
-                    color: Theme.txtHintColor
-                    text: qsTr("/")
-                    Layout.alignment: Qt.AlignVCenter
-                }
-
-                DsLabel {
-                    fontSize: Theme.h2
                     color: Theme.txtPrimaryColor
-                    text: qsTr("Supply")
+                    text: qsTr("Receipts")
                     Layout.alignment: Qt.AlignVCenter
                 }
 
@@ -87,7 +70,7 @@ Popup {
                     visible: dsPermissionManager.canCreateSupply
                     enabled: dsPermissionManager.canCreateSupply
                     iconType: IconType.tablePlus
-                    text: qsTr("New Supply")
+                    text: qsTr("Goods in")
                     onClicked: newsupplypopup.open()
                 }
 
@@ -107,7 +90,7 @@ Popup {
             DsSearchInputNoPopup {
                 id: dsSearchInput
                 busy: getsupplysrequest.running
-                placeHolderText: qsTr("Who are you looking for?")
+                placeHolderText: qsTr("Search receipts by supplier or amount")
                 Layout.preferredHeight: Theme.lgBtnHeight
                 Layout.fillWidth: true
                 Layout.leftMargin: Theme.baseSpacing
@@ -208,11 +191,28 @@ Popup {
         id: headermodel
 
         ListElement {
+            title: qsTr("Date")
+            sortable: true
+            width: 220
+            flex: 2
+            value: "created"
+            formatBy: (dt) => Qt.formatDateTime(new Date(dt), 'ddd MMM dd, yyyy hh:mm ap')
+        }
+
+        ListElement {
             title: qsTr("Supplier")
             sortable: true
-            width: 200
+            width: 220
             flex: 2
-            value: "expand.suppliers.name"
+            value: "supplier_name"
+        }
+
+        ListElement {
+            title: qsTr("Items")
+            sortable: true
+            width: 100
+            flex: 1
+            value: "item_count"
         }
 
         ListElement {
@@ -223,15 +223,6 @@ Popup {
             value: "amount"
             formatBy: (amount) => `${orgCurrency.symbol} ${amount}`
         }
-
-        ListElement {
-            title: qsTr("Date Added")
-            sortable: true
-            width: 200
-            flex: 2
-            value: "created"
-            formatBy: (dt) => Qt.formatDateTime(new Date(dt), 'ddd MMM dd, yyyy hh:mm ap')
-        }
     }
 
     Requests {
@@ -241,48 +232,99 @@ Popup {
         path: "/api/collections/supply/records"
     }
 
-    function getSupplys(txt='') {
-        var filter = (txt==='' ? '' : `(amount ~ '${txt}' || suppliers ~ '${txt}')`)
-        if(dsController.workspaceId && dsController.workspaceId !== "") {
-            filter = `organization='${dsController.workspaceId}'` + (filter==='' ? '' : ` && ${filter}`)
-        }
+    Requests {
+        id: getsuppliersrequest
+        token: dsController.token
+        baseUrl: dsController.baseUrl
+        path: "/api/collections/suppliers/records"
+    }
 
-        var query = {
+    function supplierNames() {
+        var names = {}
+        getsuppliersrequest.clear()
+        var query = { perPage: 500 }
+        if (dsController.workspaceId && dsController.workspaceId !== "")
+            query.filter = `organization='${dsController.workspaceId}'`
+        getsuppliersrequest.query = query
+        var res = getsuppliersrequest.send()
+        if (res.status !== 200 || !res.data || !res.data.items)
+            return names
+        var items = res.data.items
+        for (var i = 0; i < items.length; i++)
+            names[items[i].id] = items[i].name || ""
+        return names
+    }
+
+    function itemCount(products) {
+        if (!products || typeof products === "string")
+            return 0
+        return products.length || 0
+    }
+
+    function getSupplys(txt='') {
+        var needle = (txt || "").trim().toLowerCase()
+        var filter = ""
+        if (dsController.workspaceId && dsController.workspaceId !== "")
+            filter = `organization='${dsController.workspaceId}'`
+
+        var names = supplierNames()
+        getsupplysrequest.clear()
+        getsupplysrequest.query = {
             page: pageNo,
             perPage: itemsPerPage,
             sort: `${ sortAsc ? '+' : '-' }${ sortByKey }`,
-            filter,
-            expand: "suppliers",
-            fields: "*,expand.suppliers.name"
+            filter
         }
-
-        getsupplysrequest.clear()
-        getsupplysrequest.query = query;
-        var res = getsupplysrequest.send();
-
+        var res = getsupplysrequest.send()
         root.datamodel.clear()
 
-        if(res.status===200) {
-            var data = res.data;
-            pageNo=data.page
-            totalPages=data.totalPages
-            totalItems=data.totalItems
-            var items = data.items;
-
-            root.datamodel.clear()
-
-            for(var i=0; i<items.length; i++) {
-                root.datamodel.append(items[i])
+        if (res.status === 200) {
+            var data = res.data
+            var items = data.items || []
+            var rows = []
+            for (var i = 0; i < items.length; i++) {
+                var supply = items[i]
+                var supplierId = supply.supplier || ""
+                var supplierName = names[supplierId] || (supplierId === "" ? qsTr("No supplier") : supplierId)
+                if (needle !== ""
+                        && supplierName.toLowerCase().indexOf(needle) < 0
+                        && String(supply.amount).indexOf(needle) < 0)
+                    continue
+                rows.push({
+                    created: supply.created,
+                    supplier_name: supplierName,
+                    item_count: itemCount(supply.products),
+                    amount: supply.amount
+                })
             }
-        }
+            rows.sort(function(a, b) {
+                var left = a[sortByKey]
+                var right = b[sortByKey]
+                if (sortByKey === "amount" || sortByKey === "item_count") {
+                    left = Number(left) || 0
+                    right = Number(right) || 0
+                } else {
+                    left = String(left || "")
+                    right = String(right || "")
+                }
+                if (left === right)
+                    return 0
+                var order = left > right ? 1 : -1
+                return sortAsc ? order : -order
+            })
 
-        else if(res.status===403) {
-            showMessage(qsTr("Supply Fetch Error!"),
-                        qsTr("Only admins can perform this task!"))
-        }
-
-        else {
-            showMessage(qsTr("Supply Fetch Error!"),
+            pageNo = data.page || pageNo
+            totalItems = needle === "" ? (data.totalItems || rows.length) : rows.length
+            totalPages = data.totalPages || 1
+            if (needle !== "")
+                totalPages = 1
+            for (var r = 0; r < rows.length; r++)
+                root.datamodel.append(rows[r])
+        } else if (res.status === 403) {
+            showMessage(qsTr("Receipts"),
+                        qsTr("You do not have access to goods-in receipts."))
+        } else {
+            showMessage(qsTr("Receipts"),
                         `${res.status.toString()} - ${res.data.message}`)
         }
     }
@@ -295,9 +337,6 @@ Popup {
     // MessageBox popup for warnings/errors/info
     DsMessageBox {
         id: messageBox
-        z: parent.z
-        x: (root.width-width)/2
-        y: (root.height-height)/2
     }
 
     function showMessage(title="", info="") {
