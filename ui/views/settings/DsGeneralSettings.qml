@@ -59,7 +59,27 @@ DsSettingsStackPage {
             }
         }
 
-        /// Language ... // TODO
+        RowLayout {
+            width: parent.width
+
+            DsLabel {
+                text: qsTr("Use the system window border")
+                fontSize: Theme.baseFontSize
+                color: Theme.txtPrimaryColor
+                Layout.fillWidth: true
+                Layout.alignment: Qt.AlignVCenter
+            }
+
+            DsSwitch {
+                checked: dsController.systemWindowBorder
+                Layout.alignment: Qt.AlignVCenter
+
+                onCheckedChanged: {
+                    dsController.systemWindowBorder = checked
+                    dsController.setValue("systemWindowBorder", "bool", checked)
+                }
+            }
+        }
     }
 
     DsSettingsCard {

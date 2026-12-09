@@ -14,6 +14,7 @@ DsController::DsController(QObject *parent)
     m_baseUrl(""),
     m_isDarkTheme(false),
     m_startWindowMaximized(false),
+    m_systemWindowBorder(false),
     m_platform(QSysInfo::productType()),
     m_isLoggedIn(false),
     mbWorker(nullptr)
@@ -70,6 +71,10 @@ DsController::DsController(QObject *parent)
     // Get/Restore window start size
     QVariant startWindowMaximized=getValue("startWindowMaximized","bool");
     m_startWindowMaximized = startWindowMaximized.isNull() ? false : startWindowMaximized.toBool();
+
+    // Get/Restore the desktop window border. Off uses the in-app frame.
+    QVariant systemWindowBorder=getValue("systemWindowBorder","bool");
+    m_systemWindowBorder = systemWindowBorder.isNull() ? false : systemWindowBorder.toBool();
 
     // Get/Restore login token
     QVariant token=getValue("token","string");

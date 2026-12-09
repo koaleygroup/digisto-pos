@@ -11,8 +11,12 @@ Window {
     id: mainApp
     width: 1080
     height: 720
+    minimumWidth: 720
+    minimumHeight: 480
     visible: true
+    title: "Digisto POS"
     color: Theme.bodyColor
+    flags: dsController.systemWindowBorder ? Qt.Window : (Qt.Window | Qt.FramelessWindowHint)
 
     // Hold Current Date/Time
     property var currentDateTime: new Date()
@@ -35,7 +39,49 @@ Window {
         source: "qrc:/assets/fonts/tabler-icons.ttf"
     }
 
-    ApplicationFlow { id: appFlow }
+    ApplicationFlow {
+        id: appFlow
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        anchors.top: parent.top
+        anchors.topMargin: guestBar.visible ? guestBar.height : 0
+    }
+
+    // Sign-in has no top bar, so the frameless window still has a drag strip and buttons.
+    Rectangle {
+        id: guestBar
+        visible: !dsController.systemWindowBorder && !dsController.isLoggedIn
+        width: parent.width
+        height: visible ? 40 : 0
+        z: 20
+        color: Theme.bodyColor
+
+        MouseArea {
+            anchors.fill: parent
+            onPressed: mainApp.beginWindowMove()
+            onDoubleClicked: mainApp.toggleMaximized()
+        }
+
+        Rectangle {
+            width: parent.width
+            height: 1
+            color: Theme.baseAlt1Color
+            anchors.bottom: parent.bottom
+        }
+    }
+
+    DsWindowEdges {
+        z: 30
+    }
+
+    DsWindowButtons {
+        visible: !dsController.systemWindowBorder
+        anchors.top: parent.top
+        anchors.right: parent.right
+        height: guestBar.visible ? guestBar.height : (Theme.lgBtnHeight + Theme.xsSpacing)
+        z: 40
+    }
 
     DsToast { id: toast }
 
@@ -43,6 +89,23 @@ Window {
 
     function withOpacity(color, opacity) {
         return Utils.withOpacity(color, opacity)
+    }
+
+    function beginWindowMove() {
+        if (!dsController.systemWindowBorder)
+            startSystemMove()
+    }
+
+    function beginWindowResize(edges) {
+        if (!dsController.systemWindowBorder && visibility !== Window.Maximized)
+            startSystemResize(edges)
+    }
+
+    function toggleMaximized() {
+        if (visibility === Window.Maximized)
+            showNormal()
+        else
+            showMaximized()
     }
 
     Timer {
@@ -84,6 +147,18 @@ Window {
             } else {
                 mainApp.showNormal();       // Show the default size window (1080x720px)
             }
+        }
+
+        function onSystemWindowBorderChanged() {
+            var mode = mainApp.visibility
+            Qt.callLater(function() {
+                if (mode === Window.Maximized)
+                    mainApp.showMaximized()
+                else if (mode === Window.FullScreen)
+                    mainApp.showFullScreen()
+                else
+                    mainApp.showNormal()
+            })
         }
 
         function onOrganizationChanged() {

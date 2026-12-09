@@ -8,7 +8,6 @@ import "../views/auth"
 
 Item {
     id: root
-    anchors.fill: parent
 
     readonly property bool tellerSession: {
         var role = (dsController.loggedUser && dsController.loggedUser.role)

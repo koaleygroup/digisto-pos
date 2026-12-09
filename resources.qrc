@@ -34,6 +34,8 @@
         <file>ui/controls/DsSearchInput.qml</file>
         <file>ui/controls/DsCheckBox.qml</file>
         <file>ui/controls/DsTopBar.qml</file>
+        <file>ui/controls/DsWindowButtons.qml</file>
+        <file>ui/controls/DsWindowEdges.qml</file>
         <file>ui/controls/DsSideBar.qml</file>
         <file>ui/controls/DsBottomNavBar.qml</file>
         <file>ui/controls/DsBottomNavItem.qml</file>

@@ -21,10 +21,17 @@ Rectangle {
         anchors.bottom: parent.bottom
     }
 
+    MouseArea {
+        anchors.fill: parent
+        enabled: !dsController.systemWindowBorder
+        onPressed: mainApp.beginWindowMove()
+        onDoubleClicked: mainApp.toggleMaximized()
+    }
+
     RowLayout {
         anchors.fill: parent
         anchors.leftMargin: Theme.smSpacing
-        anchors.rightMargin: Theme.smSpacing
+        anchors.rightMargin: dsController.systemWindowBorder ? Theme.smSpacing : 46 * 3
         spacing: Theme.smSpacing
 
         Image {
