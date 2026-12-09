@@ -12,12 +12,7 @@ DsPage {
     headerShown: false
 
     property string currentSettingsLabel: qsTr("General")
-    property var settingsModel: [
-        { label: qsTr("General"), icon: IconType.alignCenter },
-        { label: qsTr("Business"), icon: IconType.buildingStore },
-        { label: qsTr("Payments"), icon: IconType.creditCard },
-        { label: qsTr("Account"), icon: IconType.userCircle }
-    ]
+    property int consumedSerial: -1
 
     onCurrentSettingsLabelChanged: switchTo(currentSettingsLabel)
 
@@ -60,72 +55,25 @@ DsPage {
             }
         }
 
-        RowLayout {
-            spacing: Theme.baseSpacing
+        StackView {
+            id: settingsv
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.leftMargin: Theme.baseSpacing
             Layout.rightMargin: Theme.baseSpacing
             Layout.bottomMargin: Theme.baseSpacing
-
-            ListView {
-                id: categorylv
-                model: root.settingsModel
-                spacing: Theme.btnRadius
-                Layout.preferredWidth: 300
-                Layout.fillHeight: true
-
-                delegate: DsButton {
-                    id: settingslvdelegate
-                    text: modelData.label
-                    width: categorylv.width
-                    textColor: Theme.txtPrimaryColor
-                    bgColor: selected ? Theme.baseAlt1Color : "transparent"
-                    bgHover: withOpacity(Theme.baseAlt1Color, 0.8)
-                    bgDown: withOpacity(Theme.baseAlt1Color, 0.6)
-                    onClicked: currentSettingsLabel = settingslvdelegate.text
-
-                    property bool selected: root.currentSettingsLabel===settingslvdelegate.text
-
-                    contentItem: Row {
-                        spacing: Theme.xsSpacing/2
-                        leftPadding: Theme.xsSpacing/2
-                        rightPadding: Theme.xsSpacing/2
-                        clip: true
-
-                        DsIcon {
-                            id: ico
-                            width: parent.height
-                            iconType: modelData.icon
-                            iconSize: settingslvdelegate.fontSize * 1.2
-                            iconColor: settingslvdelegate.textColor
-                            anchors.verticalCenter: parent.verticalCenter
-                        }
-
-                        DsLabel {
-                            fontSize: settingslvdelegate.fontSize
-                            color: settingslvdelegate.textColor
-                            text: settingslvdelegate.text
-                            anchors.verticalCenter: parent.verticalCenter
-                        }
-                    }
-                }
-            }
-
-            StackView {
-                id: settingsv
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                initialItem: DsGeneralSettings {}
-            }
+            initialItem: generalSettings
         }
     }
 
-    function switchTo(title) {
-        if(settingsv.depth===0) return
+    Component {
+        id: generalSettings
+        DsGeneralSettings {}
+    }
 
-        // Clear all stack items
-        settingsv.pop(null, StackView.Immediate)
+    function switchTo(title) {
+        if (settingsv.depth > 0)
+            settingsv.pop(null, StackView.Immediate)
 
         // Push new stack item
         switch(title) {
@@ -142,7 +90,29 @@ DsPage {
             return
         }
 
-        // default: settingsv.index = 0;
+        default:
+            settingsv.push(generalSettings, StackView.Immediate)
         }
+    }
+
+    Connections {
+        target: globalModels
+        function onPendingActionChanged() { consumeNav() }
+    }
+
+    Component.onCompleted: consumeNav()
+
+    function consumeNav() {
+        var action = globalModels.pendingAction
+        if (!action || action.view !== "settings" || action.serial === consumedSerial)
+            return false
+        consumedSerial = action.serial
+        if (!action.action)
+            return true
+        if (currentSettingsLabel === action.action)
+            switchTo(action.action)
+        else
+            currentSettingsLabel = action.action
+        return true
     }
 }

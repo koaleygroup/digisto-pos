@@ -69,6 +69,12 @@ Item {
     property ListModel sideMenu: ListModel{}
     property ListModel sideMenuExtras: ListModel{}
 
+    // Top-bar destinations and the one-shot action the destination page should run.
+    property var viewMenus: []
+    property var sectionMenus: []
+    property var pendingAction: null
+    property int pendingSerial: 0
+
     property var rolesModel: [
         {id: 'admin', label: qsTr('Admin')},
         {id: 'cashier', label: qsTr('Teller')},
@@ -180,26 +186,107 @@ Item {
         var role = staffRole()
         var vertical = (businessSettings && businessSettings.vertical) ? businessSettings.vertical : "shop"
         var manager = isManagerRole()
+        var cashier = role === "cashier"
         var stock = role === "stock_manager"
         var showStock = vertical !== "service" && (manager || stock)
         var modes = businessSettings.payment_modes || ["credit"]
         var showPeople = manager && (businessSettings.loyalty_enabled || modes.indexOf("credit") >= 0)
+        var views = []
+        var sections = []
+
+        if (cashier || manager)
+            pushView(views, "teller", qsTr("Teller"))
 
         if (manager) {
             appendMenu(sideMenu, "dashboard", qsTr("Today"), IconType.chalkboard)
+            pushView(views, "dashboard", qsTr("Today"))
         }
 
-        if (showStock)
+        if (showStock) {
             appendMenu(sideMenu, "inventory", qsTr("Stock"), IconType.database)
+            pushView(views, "inventory", qsTr("Stock"))
+        }
 
         if (manager) {
             appendMenu(sideMenu, "sales", qsTr("Books"), IconType.chartBarPopular)
             appendMenu(sideMenu, "staff", qsTr("Staff"), IconType.users)
+            pushView(views, "sales", qsTr("Books"))
+            pushView(views, "staff", qsTr("Staff"))
 
-            if (showPeople)
+            if (showPeople) {
                 appendMenu(sideMenu, "creditors", qsTr("Clients"), IconType.userDollar)
+                pushView(views, "creditors", qsTr("Clients"))
+            }
 
             appendMenu(sideMenuExtras, "settings", qsTr("Settings"), IconType.settings)
+            pushView(views, "settings", qsTr("Settings"))
+        }
+
+        if (!cashier && showStock) {
+            var stockItems = []
+            if (dsPermissionManager.canViewInventory)
+                stockItems.push({ id: "catalog", label: qsTr("Inventory") })
+            if (dsPermissionManager.canCreateInventory)
+                stockItems.push({ id: "new-product", label: qsTr("Add product") })
+            if (dsPermissionManager.canCreateSupply)
+                stockItems.push({ id: "new-supply", label: qsTr("Goods in") })
+            var promosOn = businessSettings && businessSettings.promotions_enabled
+            if (promosOn && (dsPermissionManager.hasPermission("promotions", "view")
+                             || dsPermissionManager.canUpdateInventory))
+                stockItems.push({ id: "promotions", label: qsTr("Promotions") })
+            if (dsPermissionManager.canViewSupply)
+                stockItems.push({ id: "suppliers", label: qsTr("Suppliers") })
+            if (dsPermissionManager.canCreateSuppliers)
+                stockItems.push({ id: "new-supplier", label: qsTr("New supplier") })
+            if (dsPermissionManager.canViewSupply)
+                stockItems.push({ id: "supply-history", label: qsTr("Receipts") })
+            pushSection(sections, "inventory", qsTr("Stock"), "inventory", stockItems)
+        }
+
+        if (manager && dsPermissionManager.canViewSales) {
+            pushSection(sections, "sales", qsTr("Books"), "sales", [
+                { id: "Today", label: qsTr("Today") },
+                { id: "This Week", label: qsTr("This Week") },
+                { id: "Last 7 Days", label: qsTr("Last 7 Days") },
+                { id: "Last Week", label: qsTr("Last Week") },
+                { id: "This Month", label: qsTr("This Month") },
+                { id: "This Year", label: qsTr("This Year") },
+                { id: "Custom", label: qsTr("Custom") }
+            ])
+        }
+
+        if (manager && dsPermissionManager.canViewUserAccounts) {
+            var staffItems = [
+                { id: "all", label: qsTr("All staff") },
+                { id: "admin", label: qsTr("Admins") },
+                { id: "manager", label: qsTr("Managers") },
+                { id: "cashier", label: qsTr("Tellers") },
+                { id: "stock_manager", label: qsTr("Stock managers") }
+            ]
+            if (dsPermissionManager.canCreateUserAccounts)
+                staffItems.push({ id: "add", label: qsTr("Add staff") })
+            pushSection(sections, "staff", qsTr("Staff"), "staff", staffItems)
+        }
+
+        if (showPeople && dsPermissionManager.canViewCreditors) {
+            var clientItems = [
+                { id: "creditors", label: qsTr("Creditors") },
+                { id: "payments", label: qsTr("Credit payments") }
+            ]
+            if (dsPermissionManager.canCreateCreditors)
+                clientItems.push({ id: "new", label: qsTr("New creditor") })
+            if (dsPermissionManager.canUpdateCreditors)
+                clientItems.push({ id: "repay", label: qsTr("Record repayment") })
+            pushSection(sections, "creditors", qsTr("Clients"), "creditors", clientItems)
+        }
+
+        if (manager) {
+            pushSection(sections, "settings", qsTr("Settings"), "settings", [
+                { id: qsTr("General"), label: qsTr("General") },
+                { id: qsTr("Business"), label: qsTr("Business") },
+                { id: qsTr("Payments"), label: qsTr("Payments") },
+                { id: qsTr("Account"), label: qsTr("Account") }
+            ])
         }
 
         sideMenuExtras.append({
@@ -222,6 +309,29 @@ Item {
         for (var k = 0; k < sideMenuExtras.count; k++)
             more.push(sideMenuExtras.get(k))
         moreMenus = more
+        viewMenus = views
+        sectionMenus = sections
+    }
+
+    function queueAction(view, action) {
+        if (!view)
+            return
+        pendingSerial = pendingSerial + 1
+        pendingAction = {
+            view: view,
+            action: action || "",
+            serial: pendingSerial
+        }
+    }
+
+    function pushView(list, id, label) {
+        list.push({ id: id, label: label, view: id })
+    }
+
+    function pushSection(list, id, label, view, items) {
+        if (!items || items.length === 0)
+            return
+        list.push({ id: id, label: label, view: view, items: items })
     }
 
     Connections {
@@ -231,7 +341,12 @@ Item {
         function onIsLoggedInChanged() {
             if (dsController.isLoggedIn) {
                 gridModel.setProperty(0, 'description', qsTr("Revenue generated in") + ` ${ mainApp.orgCurrency.symbol }`)
+                populateSideMenuModel()
                 loadBusinessSettings()
+            } else {
+                pendingAction = null
+                pendingSerial = 0
+                populateSideMenuModel()
             }
         }
 

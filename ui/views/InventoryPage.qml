@@ -74,40 +74,6 @@ DsPage {
             }
         }
 
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.leftMargin: Theme.baseSpacing
-            Layout.rightMargin: Theme.baseSpacing
-            spacing: Theme.xsSpacing
-
-            DsButton {
-                text: qsTr("Add product")
-                onClicked: handleInventoryMenuChanged("new-product")
-            }
-            DsButton {
-                text: qsTr("Goods in")
-                onClicked: handleInventoryMenuChanged("new-supply")
-            }
-            DsButton {
-                text: qsTr("Promotions")
-                visible: globalModels.businessSettings && globalModels.businessSettings.promotions_enabled
-                onClicked: handleInventoryMenuChanged("promotions")
-            }
-            DsButton {
-                text: qsTr("Suppliers")
-                onClicked: handleInventoryMenuChanged("suppliers")
-            }
-            DsButton {
-                text: qsTr("New supplier")
-                onClicked: handleInventoryMenuChanged("new-supplier")
-            }
-            DsButton {
-                text: qsTr("Receipts")
-                onClicked: handleInventoryMenuChanged("supply-history")
-            }
-            Item { Layout.fillWidth: true; height: 1 }
-        }
-
         DsSearchInputNoPopup {
             id: dsSearchInput
             busy: getproductrequest.running
@@ -377,7 +343,27 @@ DsPage {
         vieworeditdrawer.isEditing = false
     }
 
-    Component.onCompleted: getProducts()
+    property int consumedSerial: -1
+
+    Connections {
+        target: globalModels
+        function onPendingActionChanged() { consumeNav() }
+    }
+
+    Component.onCompleted: {
+        getProducts()
+        consumeNav()
+    }
+
+    function consumeNav() {
+        var action = globalModels.pendingAction
+        if (!action || action.view !== "inventory" || action.serial === consumedSerial)
+            return false
+        consumedSerial = action.serial
+        if (action.action && action.action !== "catalog")
+            handleInventoryMenuChanged(action.action)
+        return true
+    }
 
     // Handle menu selection in the products tab
     function handleInventoryMenuChanged(id) {

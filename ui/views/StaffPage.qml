@@ -12,7 +12,15 @@ DsPage {
     headerShown: false
 
     property var pendingDelete: null
+    property string roleFilter: ""
+    property int consumedSerial: -1
     ListModel { id: staffModel }
+
+    readonly property string roleFilterLabel: {
+        if (!roleFilter)
+            return qsTr("All staff")
+        return roleLabel(roleFilter)
+    }
 
     function roleLabel(role) {
         var roles = globalModels.rolesModel
@@ -33,13 +41,16 @@ DsPage {
         }
         for (var i = 0; i < res.data.items.length; i++) {
             var person = res.data.items[i]
+            var role = person.role || "cashier"
+            if (roleFilter && role !== roleFilter)
+                continue
             var active = person.active !== false
             staffModel.append({
                 id: person.id || "",
                 name: person.name || "",
                 email: person.email || "",
-                role: person.role || "cashier",
-                roleLabel: roleLabel(person.role || "cashier"),
+                role: role,
+                roleLabel: roleLabel(role),
                 status: active ? qsTr("Active") : qsTr("On hold"),
                 active: active,
                 adjust_stock: !!person.adjust_stock
@@ -117,6 +128,20 @@ DsPage {
                 Layout.alignment: Qt.AlignVCenter
             }
 
+            DsLabel {
+                fontSize: Theme.h1
+                color: Theme.txtHintColor
+                text: qsTr("/")
+                Layout.alignment: Qt.AlignVCenter
+            }
+
+            DsLabel {
+                fontSize: Theme.h2
+                color: Theme.txtPrimaryColor
+                text: roleFilterLabel
+                Layout.alignment: Qt.AlignVCenter
+            }
+
             DsIconButton {
                 enabled: !listRequest.running
                 iconType: IconType.reload
@@ -130,12 +155,6 @@ DsPage {
             }
 
             Item { Layout.fillWidth: true; height: 1 }
-
-            DsButton {
-                text: qsTr("Add staff")
-                iconType: IconType.usersPlus
-                onClicked: staffPopup.openAdd()
-            }
         }
 
         DsTable {
@@ -206,5 +225,28 @@ DsPage {
         baseUrl: dsController.baseUrl
     }
 
-    Component.onCompleted: reload()
+    Connections {
+        target: globalModels
+        function onPendingActionChanged() { consumeNav() }
+    }
+
+    Component.onCompleted: {
+        if (!consumeNav())
+            reload()
+    }
+
+    function consumeNav() {
+        var action = globalModels.pendingAction
+        if (!action || action.view !== "staff" || action.serial === consumedSerial)
+            return false
+        consumedSerial = action.serial
+        if (action.action === "add") {
+            reload()
+            staffPopup.openAdd()
+            return true
+        }
+        roleFilter = (!action.action || action.action === "all") ? "" : action.action
+        reload()
+        return true
+    }
 }

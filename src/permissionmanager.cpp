@@ -238,7 +238,7 @@ void PermissionManager::checkPermissions()
     setCanUpdateUserAccounts(hasUserAccountsPermission("update"));
     setCanDeleteUserAccounts(hasUserAccountsPermission("delete"));
 
-    // Only a teller account can sell. Admin and manager accounts stay off the till.
+    // Cashier is the till role. Admins and managers can also sell when they open Teller.
     setIsCashier(role == QStringLiteral("cashier"));
 }
 

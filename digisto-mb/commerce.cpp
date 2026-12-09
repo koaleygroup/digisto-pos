@@ -21,7 +21,7 @@ namespace digisto::mb {
 
 namespace {
 
-const std::vector<std::string> kSellRoles{"cashier"};
+const std::vector<std::string> kSellRoles{"cashier", "admin", "manager"};
 const std::vector<std::string> kStockRoles{"admin", "manager", "stock_manager"};
 const std::vector<std::string> kManageRoles{"admin", "manager"};
 const std::vector<std::string> kAnyStaff{"admin", "manager", "cashier", "stock_manager"};

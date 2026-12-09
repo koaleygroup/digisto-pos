@@ -12,6 +12,7 @@ DsPage {
     headerShown: false
 
     property int activeTab: 0
+    property int consumedSerial: -1
     property real pageNo: 1
     property real totalPages: 0
     property real totalItems: 0
@@ -66,57 +67,6 @@ DsPage {
             }
 
             Item { Layout.fillWidth: true; height: 1 }
-
-            DsButton {
-                visible: activeTab === 0
-                enabled: dsPermissionManager.canUpdateCreditors
-                iconType: IconType.receiptRefund
-                text: qsTr("Record Repayment")
-                onClicked: {
-                    repaypopup.creditor = null
-                    repaypopup.lockCreditor = false
-                    repaypopup.open()
-                }
-            }
-
-            DsButton {
-                visible: activeTab === 0
-                enabled: dsPermissionManager.canCreateCreditors
-                iconType: IconType.playlistAdd
-                text: qsTr("New Creditor")
-                onClicked: newcreditorpopup.open()
-            }
-        }
-
-        Row {
-            Layout.leftMargin: Theme.baseSpacing
-            spacing: Theme.xsSpacing
-
-            DsTabButton {
-                text: qsTr("Creditors")
-                iconType: IconType.users
-                active: activeTab === 0
-                onClicked: {
-                    activeTab = 0
-                    pageNo = 1
-                    sortByKey = "name"
-                    sortAsc = true
-                    reloadCurrent()
-                }
-            }
-
-            DsTabButton {
-                text: qsTr("Credit Payments")
-                iconType: IconType.receiptDollar
-                active: activeTab === 1
-                onClicked: {
-                    activeTab = 1
-                    pageNo = 1
-                    sortByKey = "created"
-                    sortAsc = false
-                    reloadCurrent()
-                }
-            }
         }
 
         DsSearchInputNoPopup {
@@ -560,5 +510,54 @@ DsPage {
         }
     }
 
-    Component.onCompleted: reloadCurrent()
+    Connections {
+        target: globalModels
+        function onPendingActionChanged() { consumeNav() }
+    }
+
+    Component.onCompleted: {
+        if (!consumeNav())
+            reloadCurrent()
+    }
+
+    function showCreditors() {
+        activeTab = 0
+        pageNo = 1
+        sortByKey = "name"
+        sortAsc = true
+        reloadCurrent()
+    }
+
+    function showPayments() {
+        activeTab = 1
+        pageNo = 1
+        sortByKey = "created"
+        sortAsc = false
+        reloadCurrent()
+    }
+
+    function consumeNav() {
+        var action = globalModels.pendingAction
+        if (!action || action.view !== "creditors" || action.serial === consumedSerial)
+            return false
+        consumedSerial = action.serial
+        if (action.action === "payments") {
+            showPayments()
+            return true
+        }
+        if (action.action === "new") {
+            showCreditors()
+            newcreditorpopup.open()
+            return true
+        }
+        if (action.action === "repay") {
+            showCreditors()
+            repaypopup.creditor = null
+            repaypopup.lockCreditor = false
+            repaypopup.open()
+            return true
+        }
+        showCreditors()
+        return true
+    }
 }

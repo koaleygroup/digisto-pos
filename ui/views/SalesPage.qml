@@ -21,6 +21,7 @@ DsPage {
 
     // Page properties
     property string salesDateRange: qsTr("Today")
+    property int consumedSerial: -1
     property ListModel datamodel: ListModel{}
     property real periodCashTotal: 0
     property real periodCreditTotal: 0
@@ -620,9 +621,43 @@ DsPage {
 
     }
 
+    Connections {
+        target: globalModels
+        function onPendingActionChanged() { consumeNav() }
+    }
+
     Component.onCompleted: {
-        fetchSalesTimer.restart()
+        if (!consumeNav())
+            fetchSalesTimer.restart()
         internal.pageLoaded = true
+    }
+
+    function applyRange(name) {
+        var options = durationSelector.model
+        var index = -1
+        for (var i = 0; i < options.length; i++) {
+            if (options[i] === name) {
+                index = i
+                break
+            }
+        }
+        if (index < 0)
+            return
+        if (durationSelector.currentIndex === index)
+            internal.findStartAndEndDatesInUTC()
+        else
+            durationSelector.currentIndex = index
+    }
+
+    function consumeNav() {
+        var action = globalModels.pendingAction
+        if (!action || action.view !== "sales" || action.serial === consumedSerial)
+            return false
+        consumedSerial = action.serial
+        if (!action.action)
+            return false
+        applyRange(action.action)
+        return true
     }
 }
 

@@ -115,14 +115,14 @@ DsPage {
 
             DsButton {
                 enabled: cartModel.count > 0 &&
-                         dsPermissionManager.isCashier &&
+                         dsPermissionManager.canCreateSales &&
                          tellerpage.shiftOpen
                 iconType: IconType.basketShare
                 text: qsTr("Checkout")
                 Layout.preferredHeight: Theme.lgBtnHeight
 
                 onClicked: {
-                    if(dsPermissionManager.isCashier) {
+                    if(dsPermissionManager.canCreateSales) {
                         checkoutpopup.open()
                         checkoutpopup.totals = checkoutTotals
                         checkoutpopup.model = cartModel
@@ -136,7 +136,7 @@ DsPage {
         DsSearchInput {
             id: dsSearchInput
             model: searchModel
-            searchEnabled: dsPermissionManager.isCashier && tellerpage.shiftOpen
+            searchEnabled: dsPermissionManager.canCreateSales && tellerpage.shiftOpen
             busy: searchitemrequest.running
             placeHolderText: qsTr("What are you looking for?")
             Layout.preferredHeight: Theme.lgBtnHeight
@@ -148,7 +148,7 @@ DsPage {
                 searchItem(text)
             }
 
-            onEnabledChanged: console.log('Enabled Changed: ', enabled, dsPermissionManager.isCashier)
+            onEnabledChanged: console.log('Enabled Changed: ', enabled, dsPermissionManager.canCreateSales)
 
             onAccepted: function(obj) {
                 var quantity = 1;
@@ -194,7 +194,7 @@ DsPage {
                 busy: searchitemrequest.running
                 headerAcionIconType: IconType.eraser
                 delegateActionIconType: IconType.shoppingBagEdit
-                accessAllowed: dsPermissionManager.isCashier
+                accessAllowed: dsPermissionManager.canCreateSales
                 anchors.fill: parent
 
                 onHeaderActionButtonSelected: {

@@ -7,8 +7,6 @@ import "../js/main.js" as DsMain
 
 DsPopup {
     id: root
-    y: mainApp.height - height - Theme.xsSpacing
-    x: Theme.appSidebarWidth * 0.8
     width: 200
     implicitHeight: col.height + Theme.smSpacing
     padding: 1
@@ -60,5 +58,16 @@ DsPopup {
     function getLabel(data) {
         if(!data || data.trim() === '') return '-----'
         return Utils.toSentenceCase(data)
+    }
+
+    function openUnder(item) {
+        if (!item || !parent)
+            return
+        var popupWidth = width > 0 ? width : 200
+        var pos = item.mapToItem(parent, 0, item.height)
+        var nextX = pos.x + item.width - popupWidth
+        x = Math.max(Theme.xsSpacing, Math.min(nextX, parent.width - popupWidth - Theme.xsSpacing))
+        y = pos.y + Theme.xsSpacing
+        open()
     }
 }
