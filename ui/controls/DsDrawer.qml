@@ -9,6 +9,7 @@ Drawer {
     id: root
     width: 400
     height: mainApp.height
+    padding: 0
     edge: Qt.RightEdge
     modal: true
     closePolicy: Drawer.NoAutoClose
@@ -176,6 +177,26 @@ Drawer {
             }
         }
 
+        RowLayout {
+            id: footerLead
+            z: 3
+            spacing: Theme.smSpacing
+            anchors.left: parent.left
+            anchors.leftMargin: Theme.baseSpacing
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: Math.max(0, (root.footerHeight - implicitHeight) / 2)
+        }
+
+        RowLayout {
+            id: footerTools
+            z: 3
+            spacing: Theme.smSpacing
+            anchors.right: parent.right
+            anchors.rightMargin: Theme.baseSpacing
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: Math.max(0, (root.footerHeight - implicitHeight) / 2)
+        }
+
         Rectangle {
             id: footerBar
             z: 2
@@ -191,22 +212,6 @@ Drawer {
                 width: parent.width
                 height: 2
                 color: Theme.baseAlt4Color
-            }
-
-            RowLayout {
-                id: footerLead
-                spacing: Theme.smSpacing
-                anchors.left: parent.left
-                anchors.leftMargin: Theme.baseSpacing
-                anchors.verticalCenter: parent.verticalCenter
-            }
-
-            RowLayout {
-                id: footerTools
-                spacing: Theme.smSpacing
-                anchors.right: parent.right
-                anchors.rightMargin: Theme.baseSpacing
-                anchors.verticalCenter: parent.verticalCenter
             }
         }
 

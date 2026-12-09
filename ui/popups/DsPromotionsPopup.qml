@@ -86,7 +86,7 @@ DsDrawer {
         Repeater {
             model: promoModel
             delegate: DsLabel {
-                width: root.width
+                width: parent.width
                 text: model.name + " · " + model.kind + " " + model.value
                 color: Theme.txtPrimaryColor
             }

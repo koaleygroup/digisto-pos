@@ -175,6 +175,7 @@ DsDrawer {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: parent.bottom
+            anchors.topMargin: Theme.smSpacing
             anchors.bottomMargin: Theme.baseSpacing
 
             function scrollToTop() {
