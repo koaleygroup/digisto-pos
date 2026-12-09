@@ -228,6 +228,8 @@ Item {
                 stockItems.push({ id: "catalog", label: qsTr("Inventory") })
             if (dsPermissionManager.canCreateInventory)
                 stockItems.push({ id: "new-product", label: qsTr("Add product") })
+            if (dsPermissionManager.canCreateInventory && dsPermissionManager.canUpdateInventory)
+                stockItems.push({ id: "import-stock", label: qsTr("Import") })
             if (dsPermissionManager.canCreateSupply)
                 stockItems.push({ id: "new-supply", label: qsTr("Goods in") })
             var promosOn = businessSettings && businessSettings.promotions_enabled

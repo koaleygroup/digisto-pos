@@ -1,6 +1,7 @@
 #include "commerce.h"
 
 #include "access.h"
+#include "stockimport.h"
 
 #include <QDate>
 #include <QDateTime>
@@ -1497,6 +1498,10 @@ void registerCommerceRoutes(::mb::MantisBase& app)
         } catch (const std::exception& e) {
             res.sendJSON(400, {{"message", e.what()}});
         }
+    }, {::mb::requireEntityAuth("tellers")});
+
+    router.Post("/fn/import-stock", [](::mb::MbRequest& req, ::mb::MbResponse& res) {
+        importStock(req, res);
     }, {::mb::requireEntityAuth("tellers")});
 
     router.Post("/fn/supplier-save", [](::mb::MbRequest& req, ::mb::MbResponse& res) {

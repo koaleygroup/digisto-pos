@@ -32,12 +32,18 @@ set(SOURCES
     src/permissionmanager.h src/permissionmanager.cpp
     src/singleinstanceguard.h src/singleinstanceguard.cpp
     src/receiptprinter.h src/receiptprinter.cpp
+    src/stockworkbook.h src/stockworkbook.cpp
 )
 
 if (WIN32)
     set(APP_ICON_RESOURCE_FILES icon.rc)
     list(APPEND SOURCES ${APP_ICON_RESOURCE_FILES})
 endif()
+
+set(QXLSX_HEADERPATH ${CMAKE_CURRENT_SOURCE_DIR}/3rdParty/QXlsx/header)
+set(QXLSX_SOURCEPATH ${CMAKE_CURRENT_SOURCE_DIR}/3rdParty/QXlsx/source)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+add_subdirectory(3rdParty/QXlsx)
 
 qt_add_executable(digisto-pos ${SOURCES}
     src/config.hpp.in)
@@ -64,6 +70,7 @@ target_link_libraries(digisto-pos
     Qt6::Quick
     Qt6::Widgets
     Qt6::PrintSupport
+    QXlsx::QXlsx
 )
 
 # Backend shared library (owns MantisBase linkage)

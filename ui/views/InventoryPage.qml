@@ -74,6 +74,59 @@ DsPage {
             }
         }
 
+        Flow {
+            Layout.fillWidth: true
+            Layout.leftMargin: Theme.baseSpacing
+            Layout.rightMargin: Theme.baseSpacing
+            Layout.preferredHeight: childrenRect.height
+            spacing: Theme.smSpacing
+
+            DsButton {
+                visible: dsPermissionManager.canCreateInventory
+                iconType: IconType.databasePlus
+                text: qsTr("Add product")
+                onClicked: handleInventoryMenuChanged("new-product")
+            }
+
+            DsButton {
+                visible: dsPermissionManager.canCreateInventory && dsPermissionManager.canUpdateInventory
+                iconType: IconType.fileImport
+                text: qsTr("Import")
+                onClicked: handleInventoryMenuChanged("import-stock")
+            }
+
+            DsButton {
+                visible: dsPermissionManager.canCreateSupply
+                iconType: IconType.tablePlus
+                text: qsTr("Goods in")
+                onClicked: handleInventoryMenuChanged("new-supply")
+            }
+
+            DsButton {
+                visible: dsPermissionManager.canViewSupply
+                iconType: IconType.playlistAdd
+                text: qsTr("Suppliers")
+                onClicked: handleInventoryMenuChanged("suppliers")
+            }
+
+            DsButton {
+                visible: dsPermissionManager.canViewSupply
+                iconType: IconType.fileSpreadsheet
+                text: qsTr("Receipts")
+                onClicked: handleInventoryMenuChanged("supply-history")
+            }
+
+            DsButton {
+                visible: globalModels.businessSettings
+                         && globalModels.businessSettings.promotions_enabled
+                         && (dsPermissionManager.hasPermission("promotions", "view")
+                             || dsPermissionManager.canUpdateInventory)
+                iconType: IconType.pencilCog
+                text: qsTr("Promotions")
+                onClicked: handleInventoryMenuChanged("promotions")
+            }
+        }
+
         DsSearchInputNoPopup {
             id: dsSearchInput
             busy: getproductrequest.running
@@ -260,6 +313,15 @@ DsPage {
         id: promotionsPopup
     }
 
+    DsStockImportPopup {
+        id: stockimportpopup
+
+        onImported: function(created, updated) {
+            getProducts()
+            toast.success(qsTr("Imported %1 new and updated %2.").arg(created).arg(updated))
+        }
+    }
+
     Requests {
         id: getproductrequest
         token: dsController.token
@@ -377,6 +439,15 @@ DsPage {
             promotionsPopup.open()
             break
         }
+        case 'import-stock': {
+            if (!dsPermissionManager.canCreateInventory || !dsPermissionManager.canUpdateInventory) {
+                showPermissionDeniedWarning(toast)
+                return
+            }
+            stockimportpopup.open()
+            break
+        }
+
         case 'new-product': {
             // Ensure correct permission for creating inventory
             if(!dsPermissionManager.canCreateInventory) {

@@ -1,4 +1,5 @@
 #include "dscontroller.h"
+#include "stockworkbook.h"
 #include <QIcon>
 #include <QJsonArray>
 #include <QStandardPaths>
@@ -351,6 +352,28 @@ QString DsController::importBusinessLogo(const QString &sourcePath)
         qWarning() << "Failed to copy business logo from" << path << "to" << destPath;
         return {};
     }
+    return destPath;
+}
+
+QVariantMap DsController::parseStockImport(const QString &filePath)
+{
+    return parseStockWorkbook(filePath);
+}
+
+QString DsController::saveStockImportSample()
+{
+    const QString dir = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation)
+            + QStringLiteral("/Digisto");
+    QDir().mkpath(dir);
+    const QString destPath = dir + QStringLiteral("/stock-import-sample.xlsx");
+    if (QFile::exists(destPath)) {
+        QFile::remove(destPath);
+    }
+    if (!extractFileFromQRC(QStringLiteral(":/assets/samples/stock-import.xlsx"), destPath)) {
+        return {};
+    }
+    QFile::setPermissions(destPath, QFileDevice::ReadOwner | QFileDevice::WriteOwner
+                          | QFileDevice::ReadGroup | QFileDevice::ReadOther);
     return destPath;
 }
 

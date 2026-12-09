@@ -89,6 +89,12 @@ public:
     // Copy a picked logo into app data and return the local file path (empty on failure).
     Q_INVOKABLE QString importBusinessLogo(const QString &sourcePath);
 
+    // Read a stock workbook. Returns {ok, fileName, errors, rows}.
+    Q_INVOKABLE QVariantMap parseStockImport(const QString &filePath);
+
+    // Copy the sample workbook to Documents/Digisto and return that path.
+    Q_INVOKABLE QString saveStockImportSample();
+
     // Business profile with name fallbacks for receipts / exports.
     Q_INVOKABLE QVariantMap resolvedBusinessProfile() const;
 

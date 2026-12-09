@@ -84,6 +84,8 @@ Popup {
                 }
 
                 DsButton {
+                    visible: dsPermissionManager.canCreateSupply
+                    enabled: dsPermissionManager.canCreateSupply
                     iconType: IconType.tablePlus
                     text: qsTr("New Supply")
                     onClicked: newsupplypopup.open()
@@ -133,7 +135,7 @@ Popup {
 
                     sortByKey = key;
 
-                    getSuppliers()
+                    getSupplys()
                 }
             }
 
@@ -173,7 +175,7 @@ Popup {
 
                         onClicked: {
                             pageNo -= 1
-                            getSuppliers()
+                            getSupplys()
                         }
                     }
 
@@ -194,7 +196,7 @@ Popup {
 
                         onClicked: {
                             pageNo += 1
-                            getSuppliers()
+                            getSupplys()
                         }
                     }
                 }

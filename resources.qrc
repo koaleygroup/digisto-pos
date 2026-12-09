@@ -1,6 +1,7 @@
 <RCC>
     <qresource prefix="/">
         <file>assets/imgs/logo.png</file>
+        <file>assets/samples/stock-import.xlsx</file>
         <file>assets/imgs/logo-nobg.png</file>
         <file>ui/Main.qml</file>
         <file>assets/fonts/tabler-icons.ttf</file>
@@ -84,6 +85,7 @@
         <file>ui/popups/DsSupplierViewPopup.qml</file>
         <file>ui/popups/DsSupplyHistoryViewPopup.qml</file>
         <file>ui/popups/DsNewSupplyPopup.qml</file>
+        <file>ui/popups/DsStockImportPopup.qml</file>
         <file>ui/popups/DsPromotionsPopup.qml</file>
         <file>ui/controls/DsInputSelectorWithSearch.qml</file>
         <file>ui/controls/DsPopup.qml</file>

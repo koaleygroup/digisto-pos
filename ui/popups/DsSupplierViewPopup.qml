@@ -286,4 +286,9 @@ Popup {
     }
 
     onOpened: getSuppliers()
+
+    DsNewSupplierPopup {
+        id: newsupplierpopup
+        onSupplierAdded: getSuppliers()
+    }
 }

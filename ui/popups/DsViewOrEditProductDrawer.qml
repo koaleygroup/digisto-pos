@@ -166,6 +166,20 @@ DsDrawer {
             Layout.alignment: Qt.AlignVCenter
 
             onClicked: addItem()
+        },
+
+        DsButton {
+            busy: stockadjustrequest.running
+            text: qsTr("Set stock")
+            iconType: IconType.databaseEdit
+            enabled: dsPermissionManager.canUpdateInventory
+            visible: !!root.dataModel && dsPermissionManager.canUpdateInventory
+            bgColor: Theme.baseColor
+            borderWidth: 1
+            borderColor: Theme.baseAlt3Color
+            Layout.alignment: Qt.AlignVCenter
+
+            onClicked: setStock()
         }
     ]
 
@@ -249,8 +263,10 @@ DsDrawer {
 
                 DsInputWithLabel {
                     id: stockinput
-                    label: qsTr("Stock")
-                    readOnly: !(!root.dataModel && root.isEditing)
+                    label: root.dataModel ? qsTr("Counted stock") : qsTr("Stock")
+                    readOnly: root.dataModel
+                               ? !dsPermissionManager.canUpdateInventory
+                               : !root.isEditing
                     input.placeholderText: qsTr("i.e. 20")
                     validator: IntValidator{ bottom: 0 }
                     width: parent.width - 2*Theme.baseSpacing
@@ -366,6 +382,14 @@ DsDrawer {
     }
 
     Requests {
+        id: stockadjustrequest
+        method: "POST"
+        token: dsController.token
+        baseUrl: dsController.baseUrl
+        path: "/fn/stock-adjust"
+    }
+
+    Requests {
         id: deleteproductrequest
         method: "DELETE"
         token: dsController.token
@@ -456,6 +480,37 @@ DsDrawer {
             root.productAdded()     // Emit product added signal
             clearInputs()           // Clear Input Fields
             closePopupDelayTimer.restart()      // Close drawer after a delay of 1.5s
+        } else {
+            toast.error(qsTr("We encountered an error") + `: ${Utils.error(res)}`)
+        }
+    }
+
+    function setStock() {
+        if (!dsPermissionManager.canUpdateInventory) {
+            showPermissionDeniedWarning(toast)
+            return
+        }
+        if (!dataModel || !dataModel.id) {
+            toast.error(qsTr("Unique product id seems to be missing, something is not right here!"))
+            return
+        }
+
+        var stock = Number(stockinput.input.text.trim())
+        if (isNaN(stock) || stock < 0) {
+            toast.warning(qsTr("Counted stock must be zero or more."))
+            return
+        }
+
+        stockadjustrequest.clear()
+        stockadjustrequest.body = {
+            product_id: dataModel.id,
+            stock: stock
+        }
+        var res = stockadjustrequest.send()
+        if (res.status === 200) {
+            dataModel.stock = res.data.stock
+            toast.success(qsTr("Stock updated"))
+            root.productUpdated()
         } else {
             toast.error(qsTr("We encountered an error") + `: ${Utils.error(res)}`)
         }

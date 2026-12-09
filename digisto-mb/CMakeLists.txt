@@ -9,6 +9,8 @@ add_library(digisto-mb SHARED
     access.cpp
     commerce.h
     commerce.cpp
+    stockimport.h
+    stockimport.cpp
 )
 
 target_compile_definitions(digisto-mb PRIVATE NO_OLD_WC_NAMES NO_OLD_MD5_NAME)
