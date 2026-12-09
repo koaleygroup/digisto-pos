@@ -9,10 +9,11 @@
 #ifndef MANTISBASE_ENTITY_H
 #define MANTISBASE_ENTITY_H
 
+#include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
-#include <memory>
-#include "mantisbase/mantis.h"
+#include <vector>
 #include "mantisbase/core/exceptions.h"
 #include "mantisbase/utils/soci_wrappers.h"
 #include "../types.h"
@@ -296,5 +297,10 @@ namespace mb {
         std::shared_ptr<const nlohmann::json> m_schema;
     };
 } // mb
+
+// Included after MbEntity is complete. mantis.h pulls in router.h, which
+// stores MbEntity by value. Including it above leaves MbEntity incomplete
+// on libstdc++ from GCC 11 (the CI compiler).
+#include "mantisbase/mantis.h"
 
 #endif //MANTISBASE_ENTITY_H
