@@ -6,6 +6,9 @@ on:
       - "v*"
       - "[0-9]*"
 
+permissions:
+  contents: write
+
 jobs:
   appimage:
     name: x86_64 Release AppImage
@@ -13,6 +16,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
 
       - name: Install MantisBase system packages
         run: |
@@ -46,3 +52,26 @@ jobs:
           name: Digisto-POS-x86_64
           path: dist/*.AppImage
           if-no-files-found: error
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          notes="dist/release-notes.md"
+          kind="$(python3 packaging/release-notes.py "$tag" "$notes")"
+          flags=()
+          if [[ "$kind" == prerelease ]]; then
+            flags+=(--prerelease --latest=false)
+          else
+            flags+=(--latest)
+          fi
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release edit "$tag" --title "Digisto POS ${tag}" --notes-file "$notes" "${flags[@]}"
+            gh release upload "$tag" dist/*.AppImage --clobber
+          else
+            gh release create "$tag" dist/*.AppImage \
+              --title "Digisto POS ${tag}" \
+              --notes-file "$notes" \
+              "${flags[@]}"
+          fi
