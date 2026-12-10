@@ -397,7 +397,7 @@ void seedBusiness(::mb::MantisBase& app)
         }
         app.entity("business").create({
             {"vertical", "shop"},
-            {"currency", "KES"},
+            {"currency", ""},
             {"allow_self_signup", false},
             {"loyalty_enabled", false},
             {"loyalty_earn_rate", 1.0},

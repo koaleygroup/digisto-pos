@@ -1,8 +1,11 @@
 #include "dscontroller.h"
 #include "stockworkbook.h"
 #include <QIcon>
+#include <QHash>
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QLocale>
+#include <QTimeZone>
 #include <QStandardPaths>
 #include <QUrl>
 #include <QDebug>
@@ -438,6 +441,67 @@ QVariantMap DsController::deviceSettings() const
         }
     }
     return stored;
+}
+
+QString DsController::suggestedCurrencyCode() const
+{
+    static const QHash<QString, QString> byCountry = {
+        {QStringLiteral("AE"), QStringLiteral("AED")}, {QStringLiteral("AR"), QStringLiteral("ARS")},
+        {QStringLiteral("AT"), QStringLiteral("EUR")}, {QStringLiteral("AU"), QStringLiteral("AUD")},
+        {QStringLiteral("BE"), QStringLiteral("EUR")}, {QStringLiteral("BG"), QStringLiteral("BGN")},
+        {QStringLiteral("BR"), QStringLiteral("BRL")}, {QStringLiteral("CA"), QStringLiteral("CAD")},
+        {QStringLiteral("CH"), QStringLiteral("CHF")}, {QStringLiteral("CL"), QStringLiteral("CLP")},
+        {QStringLiteral("CN"), QStringLiteral("CNY")}, {QStringLiteral("CO"), QStringLiteral("COP")},
+        {QStringLiteral("CY"), QStringLiteral("EUR")}, {QStringLiteral("CZ"), QStringLiteral("CZK")},
+        {QStringLiteral("DE"), QStringLiteral("EUR")}, {QStringLiteral("DK"), QStringLiteral("DKK")},
+        {QStringLiteral("EE"), QStringLiteral("EUR")}, {QStringLiteral("EG"), QStringLiteral("EGP")},
+        {QStringLiteral("ES"), QStringLiteral("EUR")}, {QStringLiteral("ET"), QStringLiteral("ETB")},
+        {QStringLiteral("FI"), QStringLiteral("EUR")}, {QStringLiteral("FR"), QStringLiteral("EUR")},
+        {QStringLiteral("GB"), QStringLiteral("GBP")}, {QStringLiteral("GH"), QStringLiteral("GHS")},
+        {QStringLiteral("GR"), QStringLiteral("EUR")}, {QStringLiteral("HK"), QStringLiteral("HKD")},
+        {QStringLiteral("HR"), QStringLiteral("EUR")}, {QStringLiteral("HU"), QStringLiteral("HUF")},
+        {QStringLiteral("ID"), QStringLiteral("IDR")}, {QStringLiteral("IE"), QStringLiteral("EUR")},
+        {QStringLiteral("IL"), QStringLiteral("ILS")}, {QStringLiteral("IN"), QStringLiteral("INR")},
+        {QStringLiteral("IT"), QStringLiteral("EUR")}, {QStringLiteral("JP"), QStringLiteral("JPY")},
+        {QStringLiteral("KE"), QStringLiteral("KES")}, {QStringLiteral("KR"), QStringLiteral("KRW")},
+        {QStringLiteral("LT"), QStringLiteral("EUR")}, {QStringLiteral("LU"), QStringLiteral("EUR")},
+        {QStringLiteral("LV"), QStringLiteral("EUR")}, {QStringLiteral("MA"), QStringLiteral("MAD")},
+        {QStringLiteral("MT"), QStringLiteral("EUR")}, {QStringLiteral("MX"), QStringLiteral("MXN")},
+        {QStringLiteral("MY"), QStringLiteral("MYR")}, {QStringLiteral("NG"), QStringLiteral("NGN")},
+        {QStringLiteral("NL"), QStringLiteral("EUR")}, {QStringLiteral("NO"), QStringLiteral("NOK")},
+        {QStringLiteral("NZ"), QStringLiteral("NZD")}, {QStringLiteral("PH"), QStringLiteral("PHP")},
+        {QStringLiteral("PK"), QStringLiteral("PKR")}, {QStringLiteral("PL"), QStringLiteral("PLN")},
+        {QStringLiteral("PT"), QStringLiteral("EUR")}, {QStringLiteral("RO"), QStringLiteral("RON")},
+        {QStringLiteral("RW"), QStringLiteral("RWF")}, {QStringLiteral("SA"), QStringLiteral("SAR")},
+        {QStringLiteral("SE"), QStringLiteral("SEK")}, {QStringLiteral("SG"), QStringLiteral("SGD")},
+        {QStringLiteral("SI"), QStringLiteral("EUR")}, {QStringLiteral("SK"), QStringLiteral("EUR")},
+        {QStringLiteral("TH"), QStringLiteral("THB")}, {QStringLiteral("TR"), QStringLiteral("TRY")},
+        {QStringLiteral("TZ"), QStringLiteral("TZS")}, {QStringLiteral("UG"), QStringLiteral("UGX")},
+        {QStringLiteral("US"), QStringLiteral("USD")}, {QStringLiteral("VN"), QStringLiteral("VND")},
+        {QStringLiteral("ZA"), QStringLiteral("ZAR")},
+    };
+
+    const auto fromCountry = [&byCountry](const QString &code) {
+        return byCountry.value(code.trimmed().toUpper());
+    };
+
+    const QString zoneCountry = QLocale::territoryToCode(QTimeZone::systemTimeZone().territory());
+    const QString fromZone = fromCountry(zoneCountry);
+    if (!fromZone.isEmpty()) {
+        return fromZone;
+    }
+
+    const QLocale locale = QLocale::system();
+    const QString iso = locale.currencySymbol(QLocale::CurrencyIsoCode).trimmed().toUpper();
+    if (iso.size() == 3) {
+        return iso;
+    }
+
+    const QString fromLocale = fromCountry(QLocale::territoryToCode(locale.territory()));
+    if (!fromLocale.isEmpty()) {
+        return fromLocale;
+    }
+    return QStringLiteral("USD");
 }
 
 void DsController::setDeviceSettings(const QVariantMap &devices)

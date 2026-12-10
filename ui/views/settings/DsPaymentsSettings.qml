@@ -9,17 +9,28 @@ DsSettingsStackPage {
     title: qsTr("Payments")
 
     property var selectedIds: []
+    property bool syncing: false
 
     Component.onCompleted: reloadSelection()
 
     function reloadSelection() {
+        syncing = true
         selectedIds = dsController.allowedPaymentModeIds()
         modesRepeater.model = null
         modesRepeater.model = globalModels.paymentMethodsCatalog
+        Qt.callLater(function() { root.syncing = false })
     }
 
     function isSelected(uid) {
         return selectedIds.indexOf(uid) >= 0
+    }
+
+    function requestToggle(uid, enabled) {
+        mainApp.confirmSettingsChange("sales", "update", qsTr("payment methods"), function() {
+            root.toggleMode(uid, enabled)
+        }, function() {
+            root.reloadSelection()
+        })
     }
 
     function toggleMode(uid, enabled) {
@@ -77,10 +88,12 @@ DsSettingsStackPage {
                         enabled: modelData.uid !== "cash"
                         Layout.alignment: Qt.AlignVCenter
                         onCheckedChanged: {
+                            if (root.syncing)
+                                return
                             var currentlyOn = root.isSelected(modelData.uid)
                             if (checked === currentlyOn)
                                 return
-                            root.toggleMode(modelData.uid, checked)
+                            root.requestToggle(modelData.uid, checked)
                         }
                     }
                 }

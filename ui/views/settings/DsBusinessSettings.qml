@@ -14,6 +14,8 @@ DsSettingsStackPage {
     property bool ready: false
     property string logoPreview: ""
     property string vertical: "shop"
+    property string currencyCode: ""
+    property bool currencySuggested: false
 
     readonly property var verticalChoices: [
         { id: "shop", title: qsTr("Shop"), detail: qsTr("Sell by barcode. Stock is counted.") },
@@ -41,6 +43,11 @@ DsSettingsStackPage {
         promoBox.checked = !!(globalModels.businessSettings && globalModels.businessSettings.promotions_enabled)
         manualBox.checked = !!(globalModels.businessSettings && globalModels.businessSettings.allow_manual_discount)
         loyaltyBox.checked = !!(globalModels.businessSettings && globalModels.businessSettings.loyalty_enabled)
+        var savedCurrency = (globalModels.businessSettings && globalModels.businessSettings.currency)
+                ? String(globalModels.businessSettings.currency).trim() : ""
+        currencySuggested = savedCurrency === ""
+        currencyCode = savedCurrency || dsController.suggestedCurrencyCode() || "USD"
+        currencyBox.selectCode(currencyCode)
         dirty = false
         ready = true
     }
@@ -51,6 +58,12 @@ DsSettingsStackPage {
     }
 
     function saveProfile() {
+        mainApp.confirmSettingsChange("organization", "update", qsTr("business settings"), function() {
+            root.commitProfile()
+        })
+    }
+
+    function commitProfile() {
         const profile = {
             name: nameInput.text.trim(),
             motto: mottoInput.text.trim(),
@@ -67,14 +80,17 @@ DsSettingsStackPage {
         businessSaveRequest.body = {
             profile: profile,
             vertical: root.vertical || "shop",
+            currency: (root.currencyCode || "USD").toUpperCase(),
             allow_self_signup: signupBox.checked,
             promotions_enabled: promoBox.checked,
             allow_manual_discount: manualBox.checked,
             loyalty_enabled: loyaltyBox.checked
         }
         var res = businessSaveRequest.send()
-        if (res.status === 200 && res.data)
+        if (res.status === 200 && res.data) {
             globalModels.businessSettings = res.data
+            mainApp.rememberCurrency(res.data.currency || root.currencyCode)
+        }
         globalModels.populateSideMenuModel()
         dirty = false
         toast.success(qsTr("Business details saved"))
@@ -162,6 +178,60 @@ DsSettingsStackPage {
         width: root.width
         title: qsTr("How this business sells")
         desc: qsTr("Pick the counter style, then choose which extras the till is allowed to use.")
+
+        Column {
+            width: parent.width
+            spacing: Theme.btnRadius
+
+            DsLabel {
+                width: parent.width
+                text: qsTr("Currency")
+                fontSize: Theme.baseFontSize
+                color: Theme.txtPrimaryColor
+            }
+
+            DsLabel {
+                width: parent.width
+                text: root.currencySuggested
+                      ? qsTr("Suggested from this computer's country and time zone. Save to keep it.")
+                      : qsTr("Used on receipts, the till, and reports.")
+                fontSize: Theme.smFontSize
+                color: Theme.txtHintColor
+                wrapMode: Text.WordWrap
+            }
+
+            DsComboBox {
+                id: currencyBox
+                width: Math.min(parent.width, 360)
+                height: Theme.inputHeight + Theme.xsSpacing
+                radius: Theme.btnRadius
+                bgColor: Theme.bodyColor
+                model: StaticModels.worldCurrencyModel
+                popupHeight: 280
+                formattingFunc: function(obj) {
+                    return obj ? obj.name + " (" + obj.cc + " " + obj.symbol + ")" : ""
+                }
+
+                function selectCode(code) {
+                    var wanted = String(code || "").toLowerCase()
+                    for (var i = 0; i < model.length; i++) {
+                        if (String(model[i].cc).toLowerCase() === wanted) {
+                            currentIndex = i
+                            return
+                        }
+                    }
+                }
+
+                onActivated: {
+                    var item = currentIndex >= 0 ? model[currentIndex] : null
+                    if (!item)
+                        return
+                    root.currencyCode = item.cc
+                    root.currencySuggested = false
+                    root.markDirty()
+                }
+            }
+        }
 
         Column {
             width: parent.width

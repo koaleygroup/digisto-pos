@@ -62,18 +62,6 @@ DsPage {
                 Layout.fillWidth: true
             }
 
-            DsButton {
-                visible: dsPermissionManager.canUpdateInventory
-                text: qsTr("Stock")
-                enabled: tellerpage.shiftOpen
-                onClicked: stockPopup.open()
-            }
-
-            DsButton {
-                text: qsTr("Log out")
-                onClicked: Djs.logout()
-            }
-
             Rectangle {
                 height: Theme.lgBtnHeight
                 border.width: 1

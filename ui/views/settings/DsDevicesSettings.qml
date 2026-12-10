@@ -70,6 +70,12 @@ DsSettingsStackPage {
     }
 
     function save() {
+        mainApp.confirmSettingsChange("inventory", "update", qsTr("device settings"), function() {
+            root.commit()
+        })
+    }
+
+    function commit() {
         dsController.setDeviceSettings({
             printerEnabled: printerSwitch.checked,
             printerName: printerName,

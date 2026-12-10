@@ -90,6 +90,9 @@ public:
     Q_INVOKABLE QVariantMap deviceSettings() const;
     Q_INVOKABLE void setDeviceSettings(const QVariantMap &devices);
 
+    // ISO currency from the system time zone, then the OS locale.
+    Q_INVOKABLE QString suggestedCurrencyCode() const;
+
     // Copy a picked logo into app data and return the local file path (empty on failure).
     Q_INVOKABLE QString importBusinessLogo(const QString &sourcePath);
 

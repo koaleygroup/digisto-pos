@@ -380,6 +380,8 @@ DsDrawer {
         internal.loaded = false
 
         var _settings = Object.assign({}, globalModels.orgSettingsTemplate, dsController.organization.settings || {})
+        if (!dsController.organization.settings || !dsController.organization.settings.currency)
+            _settings.currency = String(mainApp.resolveCurrencyCode() || "usd").toLowerCase()
         if (!_settings.payment_modes || _settings.payment_modes.length === 0)
             _settings.payment_modes = dsController.allowedPaymentModeIds()
 

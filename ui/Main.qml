@@ -85,6 +85,14 @@ Window {
 
     DsToast { id: toast }
 
+    DsConfirmPasswordPopup {
+        id: confirmPasswordPopup
+    }
+
+    function confirmSettingsChange(module, action, area, onOk, onCancel) {
+        confirmPasswordPopup.ask(module, action, area, onOk, onCancel)
+    }
+
     property var orgCurrency: ({})
 
     function withOpacity(color, opacity) {
@@ -167,14 +175,39 @@ Window {
                 return
             }
 
-            var settings = dsController.organization.settings
-            const currency = settings && settings.currency ? settings.currency : 'usd'
-            const currencyObj = StaticModels.findCurrencyFromModel(
-                                  currency, 'cc', (m, v) => {
-                                      return m.toLowerCase()===v.toLowerCase()
-                                  })
-            orgCurrency = currencyObj
+            refreshOrgCurrency()
         }
+    }
+
+    function resolveCurrencyCode() {
+        var business = globalModels.businessSettings && globalModels.businessSettings.currency
+        if (business && String(business).trim() !== "")
+            return String(business)
+        var settings = dsController.organization && dsController.organization.settings
+        if (settings && settings.currency)
+            return String(settings.currency)
+        return dsController.suggestedCurrencyCode() || "USD"
+    }
+
+    function refreshOrgCurrency() {
+        var code = resolveCurrencyCode()
+        var obj = StaticModels.findCurrencyFromModel(code, "cc", function(left, right) {
+            return String(left).toLowerCase() === String(right).toLowerCase()
+        })
+        orgCurrency = obj || { cc: code, symbol: code, name: code }
+    }
+
+    function rememberCurrency(code) {
+        refreshOrgCurrency()
+        if (!dsController.organization || !code)
+            return
+        var settings = Object.assign({}, dsController.organization.settings || {})
+        if (String(settings.currency || "").toLowerCase() === String(code).toLowerCase())
+            return
+        settings.currency = String(code).toLowerCase()
+        var org = Object.assign({}, dsController.organization)
+        org.settings = settings
+        dsController.organization = org
     }
 
     // ------------------------------------------------------------------------------ //

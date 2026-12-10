@@ -373,6 +373,7 @@ Item {
             businessSettings = res.data
             if (res.data.profile && res.data.profile.name)
                 dsController.businessProfile = res.data.profile
+            mainApp.refreshOrgCurrency()
             populateSideMenuModel()
         }
     }

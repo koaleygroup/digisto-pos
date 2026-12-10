@@ -49,6 +49,12 @@ DsSettingsStackPage {
     }
 
     function save() {
+        mainApp.confirmSettingsChange("user_accounts", "update", qsTr("mail settings"), function() {
+            root.commit()
+        })
+    }
+
+    function commit() {
         var port = parseInt(portInput.text.trim(), 10)
         if (isNaN(port) || port < 1 || port > 65535) {
             toast.error(qsTr("Port must be between 1 and 65535."))
