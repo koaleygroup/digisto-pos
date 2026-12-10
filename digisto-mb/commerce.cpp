@@ -709,6 +709,66 @@ void registerCommerceRoutes(::mb::MantisBase& app)
         }
     }, {::mb::requireEntityAuth("tellers")});
 
+    // Admin write-off: reduce on-hand stock for spillage, expiry, or other loss.
+    // Kept separate from /fn/stock-adjust so counted stock updates stay unchanged.
+    router.Post("/fn/stock-teardown", [](::mb::MbRequest& req, ::mb::MbResponse& res) {
+        if (!allowRoles(req, res, {"admin"})) {
+            return;
+        }
+        try {
+            const auto auth = req.get<::mb::json>("auth", ::mb::json::object());
+            const auto tellerId = authUserId(auth);
+            const auto body = req.jsonBody();
+            const auto productId = jsonString(body, "product_id");
+            const auto reasonRaw = jsonString(body, "reason");
+            const auto note = jsonString(body, "note");
+            if (productId.empty()) {
+                res.sendJSON(400, {{"message", "Choose a product to write off"}});
+                return;
+            }
+            if (!body.contains("qty") || !body["qty"].is_number()) {
+                res.sendJSON(400, {{"message", "Enter how much stock to write off"}});
+                return;
+            }
+            const double qty = body["qty"].get<double>();
+            if (qty <= 0) {
+                res.sendJSON(400, {{"message", "Write-off quantity must be more than zero"}});
+                return;
+            }
+
+            std::string reason = reasonRaw;
+            if (reason != "spillage" && reason != "expiry" && reason != "other") {
+                res.sendJSON(400, {{"message", "Pick a write-off reason: spillage, expiry, or other"}});
+                return;
+            }
+            if (reason == "other" && !note.empty()) {
+                reason = "other: " + note;
+            }
+
+            const auto product = req.mbApp().entity("product").read(productId);
+            if (!product.has_value()) {
+                res.sendJSON(404, {{"message", "Product was not found"}});
+                return;
+            }
+            const double current = jsonNumber(*product, "stock", 0);
+            if (qty > current) {
+                res.sendJSON(400, {{"message", "Write-off quantity cannot be more than quantity on hand"}});
+                return;
+            }
+
+            applyStockDelta(req.mbApp(), productId, -qty, reason, "", tellerId, authOrg(auth));
+            const double next = current - qty;
+            res.sendJSON(200, {
+                {"id", productId},
+                {"stock", next},
+                {"qty", qty},
+                {"reason", reason}
+            });
+        } catch (const std::exception& e) {
+            res.sendJSON(400, {{"message", e.what()}});
+        }
+    }, {::mb::requireEntityAuth("tellers")});
+
     router.Post("/fn/change-password", [](::mb::MbRequest& req, ::mb::MbResponse& res) {
         if (!allowRoles(req, res, kAnyStaff)) {
             return;
