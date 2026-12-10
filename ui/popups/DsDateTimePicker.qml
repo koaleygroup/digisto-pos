@@ -26,15 +26,26 @@ Popup {
 
     onMinimumYearChanged: fillYearModel()
     onMaximumYearChanged: fillYearModel()
+    Component.onCompleted: fillYearModel()
 
     onOpened: {
-        if(selectedDate.getFullYear() > maximumYear) selectedDate.setFullYear(maximumYear)
-        monthcb.currentIndex = selectedDate.getMonth()
+        // Assign a new Date so QML property bindings refresh (in-place
+        // mutation of the same object does not emit change notifications).
+        var sd = new Date(selectedDate.getTime())
+        if (sd.getFullYear() > maximumYear)
+            sd.setFullYear(maximumYear)
+        if (sd.getFullYear() < minimumYear)
+            sd.setFullYear(minimumYear)
+        selectedDate = sd
 
-        for(var i=0; i<yearsModel; i++) {
-            if(yearsModel[i]===selectedDate.getFullYear()) {
-                yearcb.currentIndex = i;
-                break;
+        monthcb.currentIndex = selectedDate.getMonth()
+        monthgrid.month = selectedDate.getMonth()
+        monthgrid.year = selectedDate.getFullYear()
+
+        for (var i = 0; i < yearsModel.length; i++) {
+            if (yearsModel[i] === selectedDate.getFullYear()) {
+                yearcb.currentIndex = i
+                break
             }
         }
     }
@@ -161,11 +172,16 @@ Popup {
                 Layout.fillHeight: true
 
                 onClicked: (dt) => {
-                               var sdt = selectedDate
-                               sdt.setFullYear(dt.getFullYear())
-                               sdt.setMonth(dt.getMonth())
-                               sdt.setDate(dt.getDate())
-                               selectedDate = sdt
+                               // New Date instance required so selectedDate
+                               // bindings (highlight + preview label) update.
+                               selectedDate = new Date(
+                                   dt.getFullYear(),
+                                   dt.getMonth(),
+                                   dt.getDate(),
+                                   selectedDate.getHours(),
+                                   selectedDate.getMinutes(),
+                                   selectedDate.getSeconds()
+                               )
                            }
 
                 delegate: DsButton {
@@ -217,6 +233,7 @@ Popup {
                 // the caller
                 DsButton {
                     bgColor: Theme.primaryColor
+                    textColor: Theme.baseColor
                     height: Theme.smBtnHeight
                     text: qsTr("Select")
 
@@ -330,14 +347,9 @@ Popup {
                         text: qsTr("Set")
                         textColor: Theme.baseColor
 
-                        // When 'Set' button is clicked, get a copy of
-                        // the current selected date, update its hour & minutes
-                        // values and set it back to the 'selectedDate'
-                        //
-                        // NOTE setting the values directly withought the
-                        // assignment operator '=' does not trigger the property change
+                        // New Date instance required so QML bindings refresh.
                         onClicked: {
-                            var sd = selectedDate
+                            var sd = new Date(selectedDate.getTime())
                             sd.setHours(hoursTumbler.currentIndex)
                             sd.setMinutes(minutesTumbler.currentIndex)
                             selectedDate = sd
