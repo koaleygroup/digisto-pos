@@ -257,47 +257,207 @@ QString DsController::fromBase64(const QString &base64Data)
     return QString(data);
 }
 
-QStringList DsController::allowedPaymentModeIds() const
+namespace {
+
+QStringList stringListFromVariant(const QVariant &modesVar)
 {
-    // Prefer organization settings when present.
-    const QVariantMap orgSettings = m_organization.value(QStringLiteral("settings")).toMap();
-    if (orgSettings.contains(QStringLiteral("payment_modes"))) {
-        const QVariant modesVar = orgSettings.value(QStringLiteral("payment_modes"));
-        QStringList fromOrg;
-        if (modesVar.metaType().id() == QMetaType::QStringList) {
-            fromOrg = modesVar.toStringList();
-        } else if (modesVar.canConvert<QVariantList>()) {
-            for (const QVariant &v : modesVar.toList()) {
-                const QString id = v.toString().trimmed();
-                if (!id.isEmpty()) {
-                    fromOrg << id;
-                }
+    QStringList ids;
+    if (modesVar.metaType().id() == QMetaType::QStringList) {
+        ids = modesVar.toStringList();
+    } else if (modesVar.canConvert<QVariantList>()) {
+        for (const QVariant &v : modesVar.toList()) {
+            const QString id = v.toString().trimmed();
+            if (!id.isEmpty()) {
+                ids << id;
             }
         }
+    }
+    return ids;
+}
+
+bool isMethodRecordList(const QVariantList &list)
+{
+    if (list.isEmpty()) {
+        return false;
+    }
+    const QVariantMap first = list.first().toMap();
+    return !first.value(QStringLiteral("id")).toString().trimmed().isEmpty()
+            && !first.value(QStringLiteral("kind")).toString().trimmed().isEmpty();
+}
+
+QString normalizedKind(const QString &kind)
+{
+    const QString k = kind.trimmed().toLower();
+    if (k == QLatin1String("cash") || k == QLatin1String("mobile") || k == QLatin1String("card")
+            || k == QLatin1String("online") || k == QLatin1String("cheque")
+            || k == QLatin1String("credit") || k == QLatin1String("voucher")
+            || k == QLatin1String("other")) {
+        return k;
+    }
+    return QStringLiteral("other");
+}
+
+QVariantMap defaultMethodConfig(const QString &kind)
+{
+    QVariantMap config;
+    if (kind == QLatin1String("card")) {
+        config.insert(QStringLiteral("attachment"), QStringLiteral("separate"));
+        config.insert(QStringLiteral("pdqId"), QString());
+        config.insert(QStringLiteral("requireTxnId"), true);
+    } else if (kind == QLatin1String("mobile") || kind == QLatin1String("online")) {
+        config.insert(QStringLiteral("syncOnline"), kind == QLatin1String("online"));
+        config.insert(QStringLiteral("apiEndpoint"), QString());
+        config.insert(QStringLiteral("allowOffline"), kind == QLatin1String("mobile"));
+        config.insert(QStringLiteral("requireTxnCode"), true);
+    } else if (kind == QLatin1String("cheque") || kind == QLatin1String("voucher")) {
+        config.insert(QStringLiteral("requireReference"), true);
+    } else if (kind == QLatin1String("other")) {
+        config.insert(QStringLiteral("requireReference"), false);
+    }
+    return config;
+}
+
+QVariantMap legacyMethod(const QString &id)
+{
+    const QString key = id.trimmed();
+    QString kind = QStringLiteral("other");
+    QString name = key;
+    if (key == QLatin1String("cash")) {
+        kind = QStringLiteral("cash");
+        name = QStringLiteral("Cash");
+    } else if (key == QLatin1String("mpesa")) {
+        kind = QStringLiteral("mobile");
+        name = QStringLiteral("M-Pesa");
+    } else if (key == QLatin1String("airtel_money")) {
+        kind = QStringLiteral("mobile");
+        name = QStringLiteral("Airtel Money");
+    } else if (key == QLatin1String("card")) {
+        kind = QStringLiteral("card");
+        name = QStringLiteral("Card");
+    } else if (key == QLatin1String("cheque")) {
+        kind = QStringLiteral("cheque");
+        name = QStringLiteral("Cheque");
+    } else if (key == QLatin1String("credit")) {
+        kind = QStringLiteral("credit");
+        name = QStringLiteral("On credit");
+    } else if (key == QLatin1String("bank_transfer")) {
+        kind = QStringLiteral("online");
+        name = QStringLiteral("Bank transfer");
+    } else if (key == QLatin1String("paypal")) {
+        kind = QStringLiteral("online");
+        name = QStringLiteral("PayPal");
+    } else if (key == QLatin1String("voucher")) {
+        kind = QStringLiteral("voucher");
+        name = QStringLiteral("Voucher");
+    } else if (key == QLatin1String("other")) {
+        name = QStringLiteral("Other");
+    }
+
+    QVariantMap method;
+    method.insert(QStringLiteral("id"), key.isEmpty() ? kind : key);
+    method.insert(QStringLiteral("kind"), kind);
+    method.insert(QStringLiteral("name"), name);
+    method.insert(QStringLiteral("enabled"), true);
+    method.insert(QStringLiteral("config"), defaultMethodConfig(kind));
+    return method;
+}
+
+QVariantMap normalizeMethod(const QVariantMap &in, QStringList &usedIds)
+{
+    QString kind = normalizedKind(in.value(QStringLiteral("kind")).toString());
+    if (!in.contains(QStringLiteral("kind"))) {
+        kind = legacyMethod(in.value(QStringLiteral("id")).toString()).value(QStringLiteral("kind")).toString();
+    }
+    QString id = in.value(QStringLiteral("id")).toString().trimmed();
+    if (kind == QLatin1String("cash")) {
+        id = QStringLiteral("cash");
+    } else if (id.isEmpty()) {
+        id = kind;
+    }
+    QString unique = id;
+    int suffix = 2;
+    while (usedIds.contains(unique)) {
+        unique = id + QLatin1Char('-') + QString::number(suffix++);
+    }
+    usedIds << unique;
+
+    QString name = in.value(QStringLiteral("name")).toString().trimmed();
+    if (name.isEmpty()) {
+        name = legacyMethod(unique).value(QStringLiteral("name")).toString();
+    }
+    if (name.isEmpty()) {
+        name = kind;
+    }
+
+    QVariantMap config = defaultMethodConfig(kind);
+    const QVariantMap stored = in.value(QStringLiteral("config")).toMap();
+    for (auto it = stored.cbegin(); it != stored.cend(); ++it) {
+        config.insert(it.key(), it.value());
+    }
+    if (kind == QLatin1String("card")) {
+        const QString attachment = config.value(QStringLiteral("attachment")).toString();
+        config.insert(QStringLiteral("attachment"),
+                      attachment == QLatin1String("physical") ? QStringLiteral("physical")
+                                                              : QStringLiteral("separate"));
+    }
+
+    QVariantMap method;
+    method.insert(QStringLiteral("id"), unique);
+    method.insert(QStringLiteral("kind"), kind);
+    method.insert(QStringLiteral("name"), name);
+    method.insert(QStringLiteral("enabled"), kind == QLatin1String("cash") ? true : in.value(QStringLiteral("enabled"), true).toBool());
+    method.insert(QStringLiteral("config"), config);
+    return method;
+}
+
+QVariantList normalizeMethods(const QVariantList &raw)
+{
+    QVariantList out;
+    QStringList usedIds;
+    bool hasCash = false;
+    for (const QVariant &v : raw) {
+        if (!v.canConvert<QVariantMap>()) {
+            continue;
+        }
+        const QVariantMap method = normalizeMethod(v.toMap(), usedIds);
+        if (method.value(QStringLiteral("kind")).toString() == QLatin1String("cash")) {
+            if (hasCash) {
+                continue;
+            }
+            hasCash = true;
+        }
+        out << method;
+    }
+    if (!hasCash) {
+        out.prepend(normalizeMethod(legacyMethod(QStringLiteral("cash")), usedIds));
+    }
+    return out;
+}
+
+} // namespace
+
+QStringList DsController::legacyPaymentModeIds() const
+{
+    const QVariantMap orgSettings = m_organization.value(QStringLiteral("settings")).toMap();
+    if (orgSettings.contains(QStringLiteral("payment_modes"))) {
+        const QStringList fromOrg = stringListFromVariant(orgSettings.value(QStringLiteral("payment_modes")));
         if (!fromOrg.isEmpty()) {
             return fromOrg;
         }
     }
 
-    const QVariant raw = const_cast<DsController*>(this)->getValue(
+    const QVariant raw = const_cast<DsController *>(this)->getValue(
         QStringLiteral("paymentModes"), QStringLiteral("string"));
     if (!raw.isNull()) {
         const QJsonDocument doc = QJsonDocument::fromJson(raw.toString().toUtf8());
         if (doc.isArray()) {
-            QStringList fromLocal;
-            for (const QJsonValue &v : doc.array()) {
-                const QString id = v.toString().trimmed();
-                if (!id.isEmpty()) {
-                    fromLocal << id;
-                }
-            }
+            const QStringList fromLocal = stringListFromVariant(doc.array().toVariantList());
             if (!fromLocal.isEmpty()) {
                 return fromLocal;
             }
         }
     }
 
-    // Defaults: Cash first, then common POS methods.
     return {
         QStringLiteral("cash"),
         QStringLiteral("mpesa"),
@@ -305,6 +465,25 @@ QStringList DsController::allowedPaymentModeIds() const
         QStringLiteral("cheque"),
         QStringLiteral("credit")
     };
+}
+
+QStringList DsController::allowedPaymentModeIds() const
+{
+    QStringList ids;
+    const QVariantList methods = paymentMethods();
+    for (const QVariant &v : methods) {
+        const QVariantMap method = v.toMap();
+        if (method.value(QStringLiteral("enabled")).toBool()) {
+            const QString id = method.value(QStringLiteral("id")).toString();
+            if (!id.isEmpty()) {
+                ids << id;
+            }
+        }
+    }
+    if (ids.isEmpty()) {
+        ids << QStringLiteral("cash");
+    }
+    return ids;
 }
 
 QVariantMap DsController::businessProfile() const
@@ -381,34 +560,105 @@ QString DsController::saveStockImportSample()
     return destPath;
 }
 
-void DsController::setAllowedPaymentModeIds(const QStringList &ids)
+QVariantList DsController::readStoredPaymentMethods() const
 {
-    QStringList cleaned;
-    cleaned.reserve(ids.size());
-    for (const QString &id : ids) {
-        const QString trimmed = id.trimmed();
-        if (!trimmed.isEmpty() && !cleaned.contains(trimmed)) {
-            cleaned << trimmed;
+    const QVariantMap orgSettings = m_organization.value(QStringLiteral("settings")).toMap();
+    const QVariantList fromOrg = orgSettings.value(QStringLiteral("payment_methods")).toList();
+    if (isMethodRecordList(fromOrg)) {
+        return fromOrg;
+    }
+
+    const QVariant raw = const_cast<DsController *>(this)->getValue(
+        QStringLiteral("paymentMethods"), QStringLiteral("string"));
+    if (!raw.isNull()) {
+        const QJsonDocument doc = QJsonDocument::fromJson(raw.toString().toUtf8());
+        if (doc.isArray()) {
+            const QVariantList fromLocal = doc.array().toVariantList();
+            if (isMethodRecordList(fromLocal)) {
+                return fromLocal;
+            }
         }
     }
-    if (cleaned.isEmpty()) {
-        cleaned << QStringLiteral("cash");
+    return {};
+}
+
+QVariantList DsController::paymentMethods() const
+{
+    const QVariantList stored = readStoredPaymentMethods();
+    if (!stored.isEmpty()) {
+        return normalizeMethods(stored);
     }
 
-    const QByteArray json = QJsonDocument(QJsonArray::fromStringList(cleaned)).toJson(QJsonDocument::Compact);
-    setValue(QStringLiteral("paymentModes"), QStringLiteral("string"), QString::fromUtf8(json));
+    QVariantList migrated;
+    const QStringList legacy = legacyPaymentModeIds();
+    for (const QString &id : legacy) {
+        migrated << legacyMethod(id);
+    }
+    return normalizeMethods(migrated);
+}
 
-    // Keep organization.settings in sync when an org is loaded.
+void DsController::setPaymentMethods(const QVariantList &methods)
+{
+    const QVariantList cleaned = normalizeMethods(methods);
+    const QByteArray json = QJsonDocument(QJsonArray::fromVariantList(cleaned)).toJson(QJsonDocument::Compact);
+    setValue(QStringLiteral("paymentMethods"), QStringLiteral("string"), QString::fromUtf8(json));
+
+    QStringList enabled;
+    for (const QVariant &v : cleaned) {
+        const QVariantMap method = v.toMap();
+        if (method.value(QStringLiteral("enabled")).toBool()) {
+            enabled << method.value(QStringLiteral("id")).toString();
+        }
+    }
+    if (enabled.isEmpty()) {
+        enabled << QStringLiteral("cash");
+    }
+    const QByteArray modeJson = QJsonDocument(QJsonArray::fromStringList(enabled)).toJson(QJsonDocument::Compact);
+    setValue(QStringLiteral("paymentModes"), QStringLiteral("string"), QString::fromUtf8(modeJson));
+
     if (!m_organization.isEmpty()) {
         QVariantMap settings = m_organization.value(QStringLiteral("settings")).toMap();
+        settings.insert(QStringLiteral("payment_methods"), cleaned);
         QVariantList modes;
-        for (const QString &id : cleaned) {
+        for (const QString &id : enabled) {
             modes << id;
         }
         settings.insert(QStringLiteral("payment_modes"), modes);
         m_organization.insert(QStringLiteral("settings"), settings);
         emit organizationChanged();
     }
+}
+
+void DsController::setAllowedPaymentModeIds(const QStringList &ids)
+{
+    QStringList wanted;
+    for (const QString &id : ids) {
+        const QString trimmed = id.trimmed();
+        if (!trimmed.isEmpty() && !wanted.contains(trimmed)) {
+            wanted << trimmed;
+        }
+    }
+    if (wanted.isEmpty()) {
+        wanted << QStringLiteral("cash");
+    }
+
+    QVariantList next = paymentMethods();
+    QStringList present;
+    for (QVariant &entry : next) {
+        QVariantMap method = entry.toMap();
+        const QString id = method.value(QStringLiteral("id")).toString();
+        present << id;
+        if (method.value(QStringLiteral("kind")).toString() != QLatin1String("cash")) {
+            method.insert(QStringLiteral("enabled"), wanted.contains(id));
+        }
+        entry = method;
+    }
+    for (const QString &id : wanted) {
+        if (!present.contains(id)) {
+            next << legacyMethod(id);
+        }
+    }
+    setPaymentMethods(next);
 }
 
 QVariantMap DsController::deviceSettings() const
@@ -422,6 +672,15 @@ QVariantMap DsController::deviceSettings() const
     defaults.insert(QStringLiteral("pdqMode"), QStringLiteral("manual"));
     defaults.insert(QStringLiteral("pdqHost"), QString());
     defaults.insert(QStringLiteral("pdqPort"), QStringLiteral("8080"));
+    defaults.insert(QStringLiteral("pdqs"), QVariantList());
+    defaults.insert(QStringLiteral("rfidEnabled"), false);
+    defaults.insert(QStringLiteral("rfidSuffix"), QStringLiteral("enter"));
+    defaults.insert(QStringLiteral("fingerprintEnabled"), false);
+    defaults.insert(QStringLiteral("fingerprintUse"), QStringLiteral("signin"));
+    defaults.insert(QStringLiteral("drawerEnabled"), true);
+    defaults.insert(QStringLiteral("drawerOnCash"), true);
+    defaults.insert(QStringLiteral("scaleEnabled"), false);
+    defaults.insert(QStringLiteral("scaleSuffix"), QStringLiteral("enter"));
 
     const QVariant raw = const_cast<DsController *>(this)->getValue(
         QStringLiteral("devices"), QStringLiteral("string"));

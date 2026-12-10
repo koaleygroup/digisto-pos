@@ -33,7 +33,7 @@ DsDrawer {
         },
         {
             title: qsTr("Settings"),
-            body: qsTr("Appearance, the business on receipts, payments, printers and other devices, outgoing mail, and your password. Open Settings from this Help menu.")
+            body: qsTr("Appearance, the business on receipts, payment methods, printers, scanners, the cash drawer and other devices, outgoing mail, and your password. Open Settings from this Help menu.")
         }
     ]
 

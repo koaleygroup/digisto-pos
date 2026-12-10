@@ -82,11 +82,16 @@ public:
     Q_INVOKABLE QString toBase64(const QString &data);
     Q_INVOKABLE QString fromBase64(const QString &base64Data);
 
-    // Allowed payment mode UIDs (local + organization.settings.payment_modes)
+    // Enabled payment method ids. Prefer paymentMethods() for names and setup.
     Q_INVOKABLE QStringList allowedPaymentModeIds() const;
     Q_INVOKABLE void setAllowedPaymentModeIds(const QStringList &ids);
 
-    // Local till hardware: printer, barcode scanner, and card terminal.
+    // Configured methods: id, kind, name, enabled, config. Kinds are cash, mobile,
+    // card, online, cheque, credit, voucher, and other. Several methods may share a kind.
+    Q_INVOKABLE QVariantList paymentMethods() const;
+    Q_INVOKABLE void setPaymentMethods(const QVariantList &methods);
+
+    // Local till hardware: printer, scanners, card terminals, and the cash drawer.
     Q_INVOKABLE QVariantMap deviceSettings() const;
     Q_INVOKABLE void setDeviceSettings(const QVariantMap &devices);
 
@@ -160,6 +165,8 @@ private:
     //  METHODS
     // -------------------------------- |
     QByteArray base64UrlDecode(const QString& base64Url) const;
+    QStringList legacyPaymentModeIds() const;
+    QVariantList readStoredPaymentMethods() const;
 
 
     // -------------------------------- |

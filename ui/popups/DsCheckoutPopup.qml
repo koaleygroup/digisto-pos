@@ -198,7 +198,13 @@ Popup {
                                         const payment = {
                                             amount: selectedPaymentMethodsModel.count===0 ? root.totals : 0,
                                             label: model.label,
-                                            uid: model.uid
+                                            uid: model.uid,
+                                            kind: model.kind || "",
+                                            type: model.kind || model.uid,
+                                            requireRef: !!model.requireRef,
+                                            refHint: model.refHint || "",
+                                            reference: "",
+                                            data: {}
                                         };
 
                                         root.selectedPaymentMethodsModel.append(payment)
@@ -317,13 +323,17 @@ Popup {
                         currentIndex: -1
                         spacing: Theme.xsSpacing/2.0
                         model: root.selectedPaymentMethodsModel
-                        delegate: DsCheckoutPaymentMethod {
+                        delegate: Column {
+                            width: paymentMethodsLV.width
+                            spacing: Theme.btnRadius
+
+                            DsCheckoutPaymentMethod {
                             property bool selected: paymentMethodsLV.currentIndex===index
                             property real amountPaid: model.amount
 
                             id: paymentMethodDelegate
                             label: model.label
-                            width: paymentMethodsLV.width
+                            width: parent.width
                             readOnly: !paymentMethodDelegate.selected || !forceInputActiveFocusOnClick
                             forceInputActiveFocusOnClick: model.uid !== "cash"
                             input.placeholderText: qsTr("0.0")
@@ -352,6 +362,25 @@ Popup {
                             }
 
                             Component.onCompleted: input.text = model.amount;
+                            }
+
+                            TextField {
+                                visible: model.requireRef === true
+                                width: parent.width
+                                height: Theme.inputHeight
+                                leftPadding: Theme.smSpacing
+                                color: Theme.txtPrimaryColor
+                                placeholderTextColor: Theme.txtDisabledColor
+                                font.pixelSize: Theme.smFontSize
+                                placeholderText: model.refHint || qsTr("Reference")
+                                background: Rectangle {
+                                    radius: Theme.btnRadius
+                                    color: Theme.baseColor
+                                    border.width: 1
+                                    border.color: Theme.shadowColor
+                                }
+                                onTextChanged: root.selectedPaymentMethodsModel.setProperty(index, "reference", text)
+                            }
                         }
                     }
 
@@ -457,7 +486,7 @@ Popup {
             for(var j=0; j<root.selectedPaymentMethodsModel.count; j++) {
                 var paymentMethod = root.selectedPaymentMethodsModel.get(j)
                 payedSum += paymentMethod.amount
-                if (paymentMethod.uid === "credit")
+                if (paymentMethod.kind === "credit" || paymentMethod.uid === "credit")
                     hasCredit = true
             }
 
@@ -486,7 +515,7 @@ Popup {
             paymentTotals += paymentObject.amount
 
             // Record cash payment done for computing balance due.
-            if(paymentObject.uid === 'cash') cashPayment = paymentObject.amount;
+            if(paymentObject.kind === "cash" || paymentObject.uid === "cash") cashPayment = paymentObject.amount;
         }
 
         if(paymentTotals === 0) {
@@ -507,10 +536,20 @@ Popup {
             return
         }
 
+        for(let r=0; r<selectedPaymentMethodsModel.count; r++) {
+            var refLine = selectedPaymentMethodsModel.get(r)
+            if(refLine.requireRef && refLine.amount > 0 && String(refLine.reference || "").trim().length < 4) {
+                showMessage(qsTr("Payment reference"),
+                            qsTr("Enter %1 for %2.").arg(refLine.refHint || qsTr("a reference")).arg(refLine.label))
+                return
+            }
+        }
+
         var creditPayload = null
         for(let c=0; c<selectedPaymentMethodsModel.count; c++) {
-            if(selectedPaymentMethodsModel.get(c).uid === "credit"
-                    && selectedPaymentMethodsModel.get(c).amount > 0) {
+            var creditLine = selectedPaymentMethodsModel.get(c)
+            if((creditLine.kind === "credit" || creditLine.uid === "credit")
+                    && creditLine.amount > 0) {
                 if(creditorSelector.dataModel.count === 0) {
                     showMessage(qsTr("Credit Error"),
                                 qsTr("Select an approved creditor for the credit payment."))
@@ -531,13 +570,17 @@ Popup {
             const paymentObject = selectedPaymentMethodsModel.get(j)
             if(paymentObject.amount > 0) { // Only append if value is non zero
                 // Set the payment uid key to payment object [JSON]
-                const paymentData = (paymentObject.uid === "credit" && creditPayload)
+                var isCreditPay = paymentObject.kind === "credit" || paymentObject.uid === "credit"
+                var paymentData = (isCreditPay && creditPayload)
                         ? creditPayload
-                        : paymentObject.data
+                        : (paymentObject.data || {})
+                if(paymentObject.reference)
+                    paymentData = Object.assign({}, paymentData, { reference: String(paymentObject.reference).trim() })
                 payments[paymentObject.uid] = {
                     label: paymentObject.label,
                     uid: paymentObject.uid,
-                    type: paymentObject.type,
+                    kind: paymentObject.kind || "",
+                    type: paymentObject.kind || paymentObject.type,
                     amount: paymentObject.amount,
                     data: paymentData
                 }
@@ -650,12 +693,28 @@ Popup {
                     dsController.resolvedBusinessProfile())
     }
 
+    function saleTookCash() {
+        var payments = lastSalePayments || {}
+        var keys = Object.keys(payments)
+        for (var i = 0; i < keys.length; i++) {
+            var payment = payments[keys[i]]
+            if (!payment)
+                continue
+            var took = keys[i] === "cash" || payment.uid === "cash" || payment.kind === "cash" || payment.type === "cash"
+            if (took && Number(payment.amount) > 0)
+                return true
+        }
+        return false
+    }
+
     function completeCheckoutSession() {
         printPaymentReceipt()
 
-        root.checkoutSuccessful()
-        dsController.emitOpenCashDrawer()
+        var devices = dsController.deviceSettings()
+        if (devices.drawerEnabled !== false && devices.drawerOnCash !== false && saleTookCash())
+            dsController.emitOpenCashDrawer()
 
+        root.checkoutSuccessful()
         clearInputs()
         selectedPaymentMethodsModel.clear()
         lastSaleRecord = {}
@@ -680,7 +739,8 @@ Popup {
 
         // Get cash payment data
         for(var i=0; i<selectedPaymentMethodsModel.count; i++) {
-            if( selectedPaymentMethodsModel.get(i).uid === 'cash' ) {
+            if( selectedPaymentMethodsModel.get(i).kind === "cash"
+                    || selectedPaymentMethodsModel.get(i).uid === "cash" ) {
                 cash.amount = selectedPaymentMethodsModel.get(i).amount
                 cash.index = i
             }
@@ -702,7 +762,10 @@ Popup {
             availablePaymentMethodsModel.append({
                 image: methods[i].image,
                 label: methods[i].label,
-                uid: methods[i].uid
+                uid: methods[i].uid,
+                kind: methods[i].kind || "",
+                requireRef: !!methods[i].requireRef,
+                refHint: methods[i].refHint || ""
             })
         }
     }
@@ -728,5 +791,8 @@ Popup {
     }
 
     // Popups
-    DsCheckoutCompletePopup{ id: checkoutCompletePopup }
+    DsCheckoutCompletePopup {
+        id: checkoutCompletePopup
+        onSessionFinished: completeCheckoutSession()
+    }
 }

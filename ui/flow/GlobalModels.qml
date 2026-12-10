@@ -38,6 +38,17 @@ Item {
         { uid: "other", label: qsTr("Other"), image: "qrc:/assets/imgs/payments/1.jpg", enabledByDefault: false }
     ]
 
+    readonly property var paymentKindCatalog: [
+        { id: "cash", label: qsTr("Cash"), blurb: qsTr("Notes and coins in the drawer."), icon: IconType.cash, image: "qrc:/assets/imgs/payments/1.jpg" },
+        { id: "mobile", label: qsTr("Mobile money"), blurb: qsTr("A phone payment such as M-Pesa."), icon: IconType.deviceMobile, image: "qrc:/assets/imgs/payments/2.jpg" },
+        { id: "card", label: qsTr("Card"), blurb: qsTr("A PDQ on this counter, or a separate machine."), icon: IconType.creditCard, image: "qrc:/assets/imgs/payments/4.png" },
+        { id: "online", label: qsTr("Online"), blurb: qsTr("Taken through a payment service."), icon: IconType.link, image: "qrc:/assets/imgs/payments/4.png" },
+        { id: "cheque", label: qsTr("Cheque"), blurb: qsTr("A bank cheque against the sale."), icon: IconType.receipt, image: "qrc:/assets/imgs/payments/5.png" },
+        { id: "credit", label: qsTr("On credit"), blurb: qsTr("The customer pays later."), icon: IconType.clock, image: "qrc:/assets/imgs/payments/3.png" },
+        { id: "voucher", label: qsTr("Voucher"), blurb: qsTr("A gift card or voucher code."), icon: IconType.gift, image: "qrc:/assets/imgs/payments/3.png" },
+        { id: "other", label: qsTr("Other"), blurb: qsTr("A method you name yourself."), icon: IconType.dots, image: "qrc:/assets/imgs/payments/1.jpg" }
+    ]
+
     function paymentMethodById(uid) {
         for (var i = 0; i < paymentMethodsCatalog.length; i++) {
             if (paymentMethodsCatalog[i].uid === uid)
@@ -46,17 +57,59 @@ Item {
         return null
     }
 
-    function allowedPaymentMethods() {
-        var allowed = dsController.allowedPaymentModeIds()
-        var out = []
-        // Keep catalog order, Cash first by design.
-        for (var i = 0; i < paymentMethodsCatalog.length; i++) {
-            var method = paymentMethodsCatalog[i]
-            if (allowed.indexOf(method.uid) >= 0)
-                out.push(method)
+    function paymentKindById(kind) {
+        for (var i = 0; i < paymentKindCatalog.length; i++) {
+            if (paymentKindCatalog[i].id === kind)
+                return paymentKindCatalog[i]
         }
-        if (out.length === 0)
-            out.push(paymentMethodById("cash"))
+        return paymentKindCatalog[paymentKindCatalog.length - 1]
+    }
+
+    function paymentReferenceHint(method) {
+        if (!method)
+            return ""
+        var kind = method.kind || ""
+        var cfg = method.config || {}
+        if (kind === "card" && cfg.attachment !== "physical" && cfg.requireTxnId !== false)
+            return qsTr("Part of the transaction id")
+        if ((kind === "mobile" || kind === "online") && cfg.requireTxnCode)
+            return qsTr("Transaction code")
+        if (kind === "cheque" && cfg.requireReference !== false)
+            return qsTr("Cheque number")
+        if (kind === "voucher" && cfg.requireReference !== false)
+            return qsTr("Voucher code")
+        if (kind === "other" && cfg.requireReference)
+            return qsTr("Reference")
+        return ""
+    }
+
+    function allowedPaymentMethods() {
+        var methods = dsController.paymentMethods()
+        var out = []
+        for (var i = 0; i < methods.length; i++) {
+            var method = methods[i]
+            if (!method || !method.enabled)
+                continue
+            var kind = paymentKindById(method.kind)
+            var legacy = paymentMethodById(method.id)
+            out.push({
+                uid: method.id,
+                kind: method.kind,
+                label: method.name || kind.label,
+                image: legacy && legacy.image ? legacy.image : kind.image,
+                icon: kind.icon,
+                config: method.config || {},
+                requireRef: paymentReferenceHint(method) !== "",
+                refHint: paymentReferenceHint(method)
+            })
+        }
+        if (out.length === 0) {
+            var cash = paymentKindById("cash")
+            out.push({
+                uid: "cash", kind: "cash", label: cash.label, image: cash.image,
+                icon: cash.icon, config: {}, requireRef: false, refHint: ""
+            })
+        }
         return out
     }
 

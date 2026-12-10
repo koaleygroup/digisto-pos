@@ -43,6 +43,7 @@
         <file>ui/popups/DsMoreMenuDrawer.qml</file>
         <file>ui/popups/DsLeaveTillPopup.qml</file>
         <file>ui/popups/DsConfirmPasswordPopup.qml</file>
+        <file>ui/popups/DsPaymentMethodDrawer.qml</file>
         <file>ui/popups/DsHelpDrawer.qml</file>
         <file>ui/popups/DsAboutPopup.qml</file>
         <file>ui/controls/DsToolTip.qml</file>

@@ -287,56 +287,10 @@ DsDrawer {
                 }
             }
 
-            // Accepted payment modes (stored in organization.settings.payment_modes)
             DsSettingsCard {
                 width: parent.width
-                title: qsTr("Accepted Payment Modes")
-                desc: qsTr("Select payment methods this organization accepts at checkout. Cash is always available.")
-
-                Column {
-                    width: parent.width
-                    spacing: Theme.xsSpacing
-
-                    Repeater {
-                        id: orgPaymentModesRepeater
-                        model: globalModels.paymentMethodsCatalog
-
-                        delegate: RowLayout {
-                            width: parent.width
-                            spacing: Theme.xsSpacing
-
-                            Image {
-                                source: modelData.image
-                                width: 36
-                                height: 24
-                                fillMode: Image.PreserveAspectFit
-                                Layout.alignment: Qt.AlignVCenter
-                            }
-
-                            DsLabel {
-                                text: modelData.label
-                                fontSize: Theme.baseFontSize
-                                color: Theme.txtPrimaryColor
-                                Layout.fillWidth: true
-                                Layout.alignment: Qt.AlignVCenter
-                            }
-
-                            DsSwitch {
-                                checked: orgPaymentModeSelected(modelData.uid)
-                                enabled: modelData.uid !== "cash"
-                                Layout.alignment: Qt.AlignVCenter
-                                onCheckedChanged: {
-                                    if (!internal.loaded)
-                                        return
-                                    var currentlyOn = orgPaymentModeSelected(modelData.uid)
-                                    if (checked === currentlyOn)
-                                        return
-                                    toggleOrgPaymentMode(modelData.uid, checked)
-                                }
-                            }
-                        }
-                    }
-                }
+                title: qsTr("Payment methods")
+                desc: qsTr("Cashiers take payment with the methods set under Settings, then Payments. Cash stays available, and card or mobile money can be added more than once.")
             }
 
             // Bottom spacer ...
@@ -345,34 +299,6 @@ DsDrawer {
                 width: 1
             }
         }
-    }
-
-    function orgPaymentModeSelected(uid) {
-        if (!internal.orgSettingsObj)
-            return uid === "cash"
-        var modes = internal.orgSettingsObj.payment_modes
-        if (!modes || modes.length === 0)
-            return dsController.allowedPaymentModeIds().indexOf(uid) >= 0
-        return modes.indexOf(uid) >= 0
-    }
-
-    function toggleOrgPaymentMode(uid, enabled) {
-        if (!internal.orgSettingsObj)
-            internal.orgSettingsObj = {}
-
-        var modes = (internal.orgSettingsObj.payment_modes || []).slice()
-        var idx = modes.indexOf(uid)
-        if (enabled && idx < 0)
-            modes.push(uid)
-        if (!enabled && idx >= 0)
-            modes.splice(idx, 1)
-        if (modes.indexOf("cash") < 0)
-            modes.unshift("cash")
-
-        internal.orgSettingsObj.payment_modes = modes
-        internal.orgDetailsEdited = true
-        orgPaymentModesRepeater.model = null
-        orgPaymentModesRepeater.model = globalModels.paymentMethodsCatalog
     }
 
     onOpened: {
@@ -403,9 +329,6 @@ DsDrawer {
         internal.orgUpdatedObj = _org           // Copy of the Org Details [redacted version]
         internal.orgUpdatedObj = internal.orgUpdatedObj // Set to itself, triggers changed signal
         internal.orgDetailsEdited = false       // Reset Flag
-
-        orgPaymentModesRepeater.model = null
-        orgPaymentModesRepeater.model = globalModels.paymentMethodsCatalog
 
         // Set loaded flag as true
         internal.loaded = true
@@ -442,9 +365,12 @@ DsDrawer {
             return
         }
 
-        // Update Org
+        // Update Org. Keep the payment methods edited under Settings → Payments.
         var body = internal.orgUpdatedObj
         body['settings'] = internal.orgSettingsObj
+        var methods = dsController.paymentMethods()
+        if (methods && methods.length)
+            body.settings.payment_methods = methods
 
         // Reset Request Data
         request.clear()
@@ -454,10 +380,6 @@ DsDrawer {
         var res = request.send();
 
         if(res.status===200) {
-            // Keep local allowed payment modes in sync with org settings.
-            if (internal.orgSettingsObj && internal.orgSettingsObj.payment_modes)
-                dsController.setAllowedPaymentModeIds(internal.orgSettingsObj.payment_modes)
-
             root.reloadOrganization()
             toast.success("Organization Updated!")
             internal.orgDetailsEdited = false

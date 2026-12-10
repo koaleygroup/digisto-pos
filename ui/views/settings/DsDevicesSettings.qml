@@ -12,8 +12,11 @@ DsSettingsStackPage {
     property bool ready: false
     property string printerName: ""
     property string scannerSuffix: "enter"
-    property string pdqMode: "manual"
+    property string rfidSuffix: "enter"
+    property string fingerprintUse: "signin"
+    property string scaleSuffix: "enter"
     property var printerRows: []
+    property ListModel pdqModel: ListModel {}
 
     readonly property var suffixChoices: [
         { id: "enter", label: qsTr("Enter") },
@@ -30,10 +33,15 @@ DsSettingsStackPage {
         printerName = saved.printerName || ""
         scannerSwitch.checked = saved.scannerEnabled !== false
         scannerSuffix = saved.scannerSuffix || "enter"
-        pdqSwitch.checked = !!saved.pdqEnabled
-        pdqMode = saved.pdqMode === "network" ? "network" : "manual"
-        hostInput.text = saved.pdqHost || ""
-        portInput.text = saved.pdqPort || "8080"
+        rfidSwitch.checked = !!saved.rfidEnabled
+        rfidSuffix = saved.rfidSuffix || "enter"
+        fingerSwitch.checked = !!saved.fingerprintEnabled
+        fingerprintUse = saved.fingerprintUse === "confirm" ? "confirm" : "signin"
+        drawerSwitch.checked = saved.drawerEnabled !== false
+        drawerCashSwitch.checked = saved.drawerOnCash !== false
+        scaleSwitch.checked = !!saved.scaleEnabled
+        scaleSuffix = saved.scaleSuffix || "enter"
+        fillPdqs(saved)
         rebuildPrinters()
         dirty = false
         ready = true
@@ -69,22 +77,73 @@ DsSettingsStackPage {
         receiptPrinter.printerName = printerName
     }
 
+    function fillPdqs(saved) {
+        pdqModel.clear()
+        var pdqs = saved.pdqs || []
+        if ((!pdqs || pdqs.length === 0) && saved.pdqEnabled) {
+            pdqs = [{
+                id: "pdq-1",
+                name: qsTr("Card terminal"),
+                mode: saved.pdqMode === "network" ? "network" : "manual",
+                host: saved.pdqHost || "",
+                port: String(saved.pdqPort || "8080")
+            }]
+        }
+        for (var i = 0; i < pdqs.length; i++) {
+            var row = pdqs[i] || {}
+            pdqModel.append({
+                pid: row.id || ("pdq-" + i),
+                name: row.name || qsTr("Card terminal"),
+                mode: row.mode === "network" ? "network" : "manual",
+                host: row.host || "",
+                port: String(row.port || "8080")
+            })
+        }
+    }
+
+    function pdqPayload() {
+        var pdqs = []
+        for (var i = 0; i < pdqModel.count; i++) {
+            var row = pdqModel.get(i)
+            var name = String(row.name || "").trim()
+            pdqs.push({
+                id: row.pid,
+                name: name !== "" ? name : qsTr("Card terminal"),
+                mode: row.mode === "network" ? "network" : "manual",
+                host: String(row.host || "").trim(),
+                port: String(row.port || "").trim() || "8080"
+            })
+        }
+        return pdqs
+    }
+
     function save() {
+        forceActiveFocus()
         mainApp.confirmSettingsChange("inventory", "update", qsTr("device settings"), function() {
             root.commit()
         })
     }
 
     function commit() {
+        var pdqs = pdqPayload()
         dsController.setDeviceSettings({
             printerEnabled: printerSwitch.checked,
             printerName: printerName,
             scannerEnabled: scannerSwitch.checked,
             scannerSuffix: scannerSuffix,
-            pdqEnabled: pdqSwitch.checked,
-            pdqMode: pdqMode,
-            pdqHost: hostInput.text.trim(),
-            pdqPort: portInput.text.trim() || "8080"
+            rfidEnabled: rfidSwitch.checked,
+            rfidSuffix: rfidSuffix,
+            fingerprintEnabled: fingerSwitch.checked,
+            fingerprintUse: fingerprintUse,
+            drawerEnabled: drawerSwitch.checked,
+            drawerOnCash: drawerCashSwitch.checked,
+            scaleEnabled: scaleSwitch.checked,
+            scaleSuffix: scaleSuffix,
+            pdqEnabled: pdqs.length > 0,
+            pdqMode: pdqs.length > 0 && pdqs[0].mode === "network" ? "network" : "manual",
+            pdqHost: pdqs.length > 0 ? pdqs[0].host : "",
+            pdqPort: pdqs.length > 0 ? pdqs[0].port : "8080",
+            pdqs: pdqs
         })
         applyPrinter()
         dirty = false
@@ -245,10 +304,47 @@ DsSettingsStackPage {
         }
     }
 
+    component KeyEndPicker : Row {
+        id: picker
+        property string value: "enter"
+        signal picked(string id)
+        spacing: Theme.xsSpacing
+
+        Repeater {
+            model: [
+                { id: "enter", label: qsTr("Enter") },
+                { id: "tab", label: qsTr("Tab") },
+                { id: "none", label: qsTr("Nothing") }
+            ]
+
+            delegate: Rectangle {
+                width: endLabel.implicitWidth + Theme.baseSpacing
+                height: Theme.smBtnHeight
+                radius: Theme.btnRadius
+                color: picker.value === modelData.id ? Theme.baseAlt1Color : "transparent"
+                border.width: 1
+                border.color: Theme.shadowColor
+
+                DsLabel {
+                    id: endLabel
+                    anchors.centerIn: parent
+                    text: modelData.label
+                    fontSize: Theme.smFontSize
+                    color: Theme.txtPrimaryColor
+                }
+
+                MouseArea {
+                    anchors.fill: parent
+                    onClicked: picker.picked(modelData.id)
+                }
+            }
+        }
+    }
+
     DsSettingsCard {
         width: root.width
-        title: qsTr("Card terminal")
-        desc: qsTr("Turn this on when this counter takes cards on a PDQ. Checkout still records the card amount. Digisto does not drive the terminal.")
+        title: qsTr("RFID reader")
+        desc: qsTr("A reader that types a tag into the field in front, then sends the key you pick. Turn this on when this counter reads RFID tags.")
 
         actions: [
             DsButton {
@@ -265,15 +361,14 @@ DsSettingsStackPage {
             spacing: Theme.smSpacing
 
             DsLabel {
-                text: qsTr("This counter has a card terminal")
+                text: qsTr("Use an RFID reader")
                 fontSize: Theme.baseFontSize
                 color: Theme.txtPrimaryColor
-                wrapMode: Text.WordWrap
                 Layout.fillWidth: true
             }
 
             DsSwitch {
-                id: pdqSwitch
+                id: rfidSwitch
                 Layout.alignment: Qt.AlignVCenter
                 onCheckedChanged: root.touch()
             }
@@ -282,19 +377,77 @@ DsSettingsStackPage {
         Column {
             width: parent.width
             spacing: Theme.xsSpacing
-            visible: pdqSwitch.checked
+            visible: rfidSwitch.checked
+
+            DsLabel {
+                width: parent.width
+                text: qsTr("The read ends with")
+                fontSize: Theme.smFontSize
+                color: Theme.txtHintColor
+            }
+
+            KeyEndPicker {
+                value: root.rfidSuffix
+                onPicked: function(id) {
+                    if (root.rfidSuffix === id)
+                        return
+                    root.rfidSuffix = id
+                    root.touch()
+                }
+            }
+        }
+    }
+
+    DsSettingsCard {
+        width: root.width
+        title: qsTr("Fingerprint scanner")
+        desc: qsTr("Turn this on when this counter has a fingerprint scanner. Digisto records what it is for. It does not talk to the scanner.")
+
+        actions: [
+            DsButton {
+                visible: root.dirty
+                text: qsTr("Save")
+                bgColor: Theme.successColor
+                textColor: Theme.baseColor
+                onClicked: root.save()
+            }
+        ]
+
+        RowLayout {
+            width: parent.width
+            spacing: Theme.smSpacing
+
+            DsLabel {
+                text: qsTr("This counter has a fingerprint scanner")
+                fontSize: Theme.baseFontSize
+                color: Theme.txtPrimaryColor
+                wrapMode: Text.WordWrap
+                Layout.fillWidth: true
+            }
+
+            DsSwitch {
+                id: fingerSwitch
+                Layout.alignment: Qt.AlignVCenter
+                onCheckedChanged: root.touch()
+            }
+        }
+
+        Column {
+            width: parent.width
+            spacing: Theme.xsSpacing
+            visible: fingerSwitch.checked
 
             Rectangle {
                 width: parent.width
                 height: Theme.btnHeight
                 radius: Theme.btnRadius
-                color: root.pdqMode === "manual" ? Theme.baseAlt1Color : "transparent"
+                color: root.fingerprintUse === "signin" ? Theme.baseAlt1Color : "transparent"
 
                 DsLabel {
                     anchors.fill: parent
                     anchors.leftMargin: Theme.smSpacing
                     verticalAlignment: Text.AlignVCenter
-                    text: qsTr("Manual — the cashier confirms the terminal approved the sale")
+                    text: qsTr("Used when someone signs in")
                     fontSize: Theme.baseFontSize
                     color: Theme.txtPrimaryColor
                     elide: Text.ElideRight
@@ -303,9 +456,9 @@ DsSettingsStackPage {
                 MouseArea {
                     anchors.fill: parent
                     onClicked: {
-                        if (root.pdqMode === "manual")
+                        if (root.fingerprintUse === "signin")
                             return
-                        root.pdqMode = "manual"
+                        root.fingerprintUse = "signin"
                         root.touch()
                     }
                 }
@@ -315,13 +468,13 @@ DsSettingsStackPage {
                 width: parent.width
                 height: Theme.btnHeight
                 radius: Theme.btnRadius
-                color: root.pdqMode === "network" ? Theme.baseAlt1Color : "transparent"
+                color: root.fingerprintUse === "confirm" ? Theme.baseAlt1Color : "transparent"
 
                 DsLabel {
                     anchors.fill: parent
                     anchors.leftMargin: Theme.smSpacing
                     verticalAlignment: Text.AlignVCenter
-                    text: qsTr("Network — keep the terminal address for this counter")
+                    text: qsTr("Used when a manager confirms an action")
                     fontSize: Theme.baseFontSize
                     color: Theme.txtPrimaryColor
                     elide: Text.ElideRight
@@ -330,36 +483,278 @@ DsSettingsStackPage {
                 MouseArea {
                     anchors.fill: parent
                     onClicked: {
-                        if (root.pdqMode === "network")
+                        if (root.fingerprintUse === "confirm")
                             return
-                        root.pdqMode = "network"
+                        root.fingerprintUse = "confirm"
                         root.touch()
                     }
                 }
             }
+        }
+    }
 
-            Column {
-                width: Math.min(parent.width, Theme.smWrapperWidth)
+    DsSettingsCard {
+        width: root.width
+        title: qsTr("Cash drawer")
+        desc: qsTr("Opens after a sale that was paid in cash, when this counter's drawer is kicked from the till.")
+
+        actions: [
+            DsButton {
+                visible: root.dirty
+                text: qsTr("Save")
+                bgColor: Theme.successColor
+                textColor: Theme.baseColor
+                onClicked: root.save()
+            }
+        ]
+
+        RowLayout {
+            width: parent.width
+            spacing: Theme.smSpacing
+
+            DsLabel {
+                text: qsTr("This counter has a cash drawer")
+                fontSize: Theme.baseFontSize
+                color: Theme.txtPrimaryColor
+                Layout.fillWidth: true
+            }
+
+            DsSwitch {
+                id: drawerSwitch
+                Layout.alignment: Qt.AlignVCenter
+                onCheckedChanged: root.touch()
+            }
+        }
+
+        RowLayout {
+            width: parent.width
+            spacing: Theme.smSpacing
+            visible: drawerSwitch.checked
+
+            DsLabel {
+                text: qsTr("Open it when a sale includes cash")
+                fontSize: Theme.baseFontSize
+                color: Theme.txtPrimaryColor
+                wrapMode: Text.WordWrap
+                Layout.fillWidth: true
+            }
+
+            DsSwitch {
+                id: drawerCashSwitch
+                Layout.alignment: Qt.AlignVCenter
+                onCheckedChanged: root.touch()
+            }
+        }
+    }
+
+    DsSettingsCard {
+        width: root.width
+        title: qsTr("Weighing scale")
+        desc: qsTr("A scale that types a weight into the field in front, then sends the key you pick.")
+
+        actions: [
+            DsButton {
+                visible: root.dirty
+                text: qsTr("Save")
+                bgColor: Theme.successColor
+                textColor: Theme.baseColor
+                onClicked: root.save()
+            }
+        ]
+
+        RowLayout {
+            width: parent.width
+            spacing: Theme.smSpacing
+
+            DsLabel {
+                text: qsTr("Use a weighing scale")
+                fontSize: Theme.baseFontSize
+                color: Theme.txtPrimaryColor
+                Layout.fillWidth: true
+            }
+
+            DsSwitch {
+                id: scaleSwitch
+                Layout.alignment: Qt.AlignVCenter
+                onCheckedChanged: root.touch()
+            }
+        }
+
+        Column {
+            width: parent.width
+            spacing: Theme.xsSpacing
+            visible: scaleSwitch.checked
+
+            DsLabel {
+                width: parent.width
+                text: qsTr("The weight ends with")
+                fontSize: Theme.smFontSize
+                color: Theme.txtHintColor
+            }
+
+            KeyEndPicker {
+                value: root.scaleSuffix
+                onPicked: function(id) {
+                    if (root.scaleSuffix === id)
+                        return
+                    root.scaleSuffix = id
+                    root.touch()
+                }
+            }
+        }
+    }
+
+    DsSettingsCard {
+        width: root.width
+        title: qsTr("Card terminals")
+        desc: qsTr("Add one terminal per machine on this counter. A card payment that uses an attached PDQ must point at one of these. Digisto does not drive the terminal.")
+
+        actions: [
+            DsButton {
+                visible: root.dirty
+                text: qsTr("Save")
+                bgColor: Theme.successColor
+                textColor: Theme.baseColor
+                onClicked: root.save()
+            }
+        ]
+
+        Repeater {
+            model: pdqModel
+
+            delegate: Column {
+                width: parent.width
                 spacing: Theme.xsSpacing
-                visible: root.pdqMode === "network"
 
-                DsInputWithLabel {
-                    id: hostInput
+                RowLayout {
                     width: parent.width
-                    color: Theme.bodyColor
-                    label: qsTr("Terminal address")
-                    input.placeholderText: qsTr("192.168.1.50")
-                    onTextChanged: root.touch()
+                    spacing: Theme.smSpacing
+
+                    DsInputWithLabel {
+                        color: Theme.bodyColor
+                        label: qsTr("Name")
+                        Layout.fillWidth: true
+                        Component.onCompleted: text = model.name
+                        input.onEditingFinished: {
+                            pdqModel.setProperty(index, "name", text)
+                            root.touch()
+                        }
+                    }
+
+                    DsButton {
+                        text: qsTr("Remove")
+                        bgColor: "transparent"
+                        textColor: Theme.dangerColor
+                        Layout.alignment: Qt.AlignBottom
+                        onClicked: {
+                            pdqModel.remove(index)
+                            root.touch()
+                        }
+                    }
                 }
 
-                DsInputWithLabel {
-                    id: portInput
-                    width: parent.width
-                    color: Theme.bodyColor
-                    label: qsTr("Port")
-                    input.placeholderText: "8080"
-                    onTextChanged: root.touch()
+                Row {
+                    spacing: Theme.xsSpacing
+
+                    Rectangle {
+                        width: manualLabel.implicitWidth + Theme.baseSpacing
+                        height: Theme.smBtnHeight
+                        radius: Theme.btnRadius
+                        color: model.mode === "manual" ? Theme.baseAlt1Color : "transparent"
+                        border.width: 1
+                        border.color: Theme.shadowColor
+
+                        DsLabel {
+                            id: manualLabel
+                            anchors.centerIn: parent
+                            text: qsTr("Manual")
+                            fontSize: Theme.smFontSize
+                            color: Theme.txtPrimaryColor
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent
+                            onClicked: {
+                                if (model.mode === "manual")
+                                    return
+                                pdqModel.setProperty(index, "mode", "manual")
+                                root.touch()
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        width: networkLabel.implicitWidth + Theme.baseSpacing
+                        height: Theme.smBtnHeight
+                        radius: Theme.btnRadius
+                        color: model.mode === "network" ? Theme.baseAlt1Color : "transparent"
+                        border.width: 1
+                        border.color: Theme.shadowColor
+
+                        DsLabel {
+                            id: networkLabel
+                            anchors.centerIn: parent
+                            text: qsTr("Network")
+                            fontSize: Theme.smFontSize
+                            color: Theme.txtPrimaryColor
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent
+                            onClicked: {
+                                if (model.mode === "network")
+                                    return
+                                pdqModel.setProperty(index, "mode", "network")
+                                root.touch()
+                            }
+                        }
+                    }
                 }
+
+                RowLayout {
+                    width: parent.width
+                    spacing: Theme.smSpacing
+                    visible: model.mode === "network"
+
+                    DsInputWithLabel {
+                        color: Theme.bodyColor
+                        label: qsTr("Address")
+                        input.placeholderText: qsTr("192.168.1.50")
+                        Layout.fillWidth: true
+                        Component.onCompleted: text = model.host
+                        input.onEditingFinished: {
+                            pdqModel.setProperty(index, "host", text)
+                            root.touch()
+                        }
+                    }
+
+                    DsInputWithLabel {
+                        color: Theme.bodyColor
+                        label: qsTr("Port")
+                        input.placeholderText: "8080"
+                        Layout.preferredWidth: 120
+                        Component.onCompleted: text = model.port
+                        input.onEditingFinished: {
+                            pdqModel.setProperty(index, "port", text)
+                            root.touch()
+                        }
+                    }
+                }
+            }
+        }
+
+        DsButton {
+            text: qsTr("Add a terminal")
+            bgColor: "transparent"
+            onClicked: {
+                pdqModel.append({
+                    pid: "pdq-" + Date.now().toString(36),
+                    name: qsTr("Card terminal"),
+                    mode: "manual",
+                    host: "",
+                    port: "8080"
+                })
+                root.touch()
             }
         }
     }

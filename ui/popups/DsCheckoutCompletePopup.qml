@@ -19,11 +19,13 @@ Popup {
     // Passed in Cash Amount Paid
     property real cashAmountPaid: 0
 
+    signal sessionFinished()
+
     DsCheckoutBalanceDisplayPopup {
         id: balancePopup
 
         onClosed: {
-            completeCheckoutSession()
+            root.sessionFinished()
             root.close()
         }
     }
@@ -98,7 +100,7 @@ Popup {
         var balance = cash - root.cashAmountPaid
 
         // End checkout session
-        completeCheckoutSession()
+        sessionFinished()
 
         // Display balance popup if > 0
         if(balance > 0) {

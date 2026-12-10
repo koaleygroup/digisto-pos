@@ -8,8 +8,10 @@ Popup {
     id: root
     implicitWidth: 200
     implicitHeight: 100
-    x: getXCoord(mainApp.width, width)
-    y: getYCoord(mainApp.height, height)
+    // Coordinates are relative to the popup's parent. mapToItem is not safe
+    // here: the binding runs before the popup is in a window, which left it at 0,0.
+    x: centeredOn(parent ? parent.width : 0, mainApp ? mainApp.width : 0, width)
+    y: centeredOn(parent ? parent.height : 0, mainApp ? mainApp.height : 0, height)
     closePolicy: Popup.CloseOnPressOutside | Popup.CloseOnEscape
 
     property alias radius: bg.radius
@@ -42,19 +44,10 @@ Popup {
         border.width: borderWidth
     }
 
-    // ------------------------------------------------------- //
-    // Functions to compute the precise x,y cord that makes    //
-    // the popup centered correctly.                           //
-    // ------------------------------------------------------- //
-    function getXCoord(appW, itemW) {
-        var localPos = mapToItem(mainApp.contentItem, 0,0)
-        var centerX = (appW - itemW) / 2;
-        return centerX - localPos.x
-    }
-
-    function getYCoord(appH, itemH) {
-        var localPos = mapToItem(mainApp.contentItem, 0,0)
-        var centerY = (appH - itemH) / 2;
-        return centerY - localPos.y;
+    function centeredOn(hostSize, windowSize, itemSize) {
+        var space = hostSize > 0 ? hostSize : windowSize
+        if (space <= 0 || itemSize <= 0)
+            return 0
+        return Math.round((space - itemSize) / 2)
     }
 }

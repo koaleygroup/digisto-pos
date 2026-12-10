@@ -1,8 +1,10 @@
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Layouts
 import app.digisto.modules
 
 import "../controls"
+import "../popups"
 import "settings"
 
 DsPage {
@@ -122,13 +124,28 @@ DsPage {
 
                     DsGeneralSettings {}
                     DsBusinessSettings {}
-                    DsPaymentsSettings {}
+                    DsPaymentsSettings {
+                        id: paymentsPage
+                        onEditPayment: function(method) { paymentDrawer.openMethod(method) }
+                        onAddPayment: paymentDrawer.openNew()
+                        onPaymentsSaved: paymentDrawer.close()
+                    }
                     DsDevicesSettings {}
                     DsMailSettings {}
                     DsAccountSettings {}
                 }
             }
         }
+    }
+
+    DsPaymentMethodDrawer {
+        id: paymentDrawer
+        // Stay on the window overlay. A parent inside the settings column left the
+        // dimmer on top of the panel, so the screen locked until restart.
+        parent: Overlay.overlay
+        closePolicy: Drawer.CloseOnEscape | Drawer.CloseOnPressOutside
+        onCommitMethod: function(method) { paymentsPage.saveMethod(method) }
+        onRemoveMethod: function(methodId) { paymentsPage.deleteMethod(methodId) }
     }
 
     function indexFor(id) {

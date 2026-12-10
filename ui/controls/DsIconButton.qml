@@ -34,7 +34,7 @@ Button {
 
     background: Rectangle {
         id: bg
-        color: control.enabled ? (down ? bgDown : hovered ? bgHover : bgColor) : bgColor
+        color: control.enabled ? (control.down ? control.bgDown : control.hovered ? control.bgHover : control.bgColor) : control.bgColor
         radius: Theme.btnRadius
         opacity: control.enabled ? 1 : 0.4
         border.color: borderColor
