@@ -127,7 +127,10 @@ Popup {
                         Layout.preferredHeight: Theme.smBtnHeight
                         Layout.alignment: Qt.AlignVCenter
 
-                        onClicked: start_dtpicker.open()
+                        onClicked: {
+                            start_dtpicker.selectedDate = new Date(filterStartDate.getTime())
+                            start_dtpicker.open()
+                        }
                     }
                 }
             }
@@ -165,7 +168,10 @@ Popup {
                         Layout.preferredHeight: Theme.smBtnHeight
                         Layout.alignment: Qt.AlignVCenter
 
-                        onClicked: end_dtpicker.open()
+                        onClicked: {
+                            end_dtpicker.selectedDate = new Date(filterEndDate.getTime())
+                            end_dtpicker.open()
+                        }
                     }
                 }
             }
@@ -210,7 +216,7 @@ Popup {
         y: (parent.height-height)/2
 
         onDateSelected: {
-            filterStartDate = selectedDate
+            filterStartDate = new Date(selectedDate.getTime())
         }
     }
 
@@ -220,7 +226,7 @@ Popup {
         y: (parent.height-height)/2
 
         onDateSelected: {
-            filterEndDate = selectedDate
+            filterEndDate = new Date(selectedDate.getTime())
         }
     }
 }
