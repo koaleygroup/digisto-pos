@@ -114,8 +114,13 @@ VERSION="${APP_VERSION}"
 PQ_LIB="$(resolve_soname libpq.so.5)"
 UUID_LIB="$(resolve_soname libuuid.so.1)"
 SHADERTOOLS_LIB="${QT_ROOT_DIR}/lib/libQt6ShaderTools.so.6"
+OPENGL_LIB="${QT_ROOT_DIR}/lib/libQt6OpenGL.so.6"
 if [[ ! -e "${SHADERTOOLS_LIB}" ]]; then
     echo "Qt is missing ${SHADERTOOLS_LIB}. Install the qtshadertools module; Qt5Compat GraphicalEffects needs it." >&2
+    exit 1
+fi
+if [[ ! -e "${OPENGL_LIB}" ]]; then
+    echo "Qt is missing ${OPENGL_LIB}. The Wayland EGL integration needs it to create a GL context." >&2
     exit 1
 fi
 BIN="${BUILD_DIR}/digisto-pos"
@@ -154,12 +159,32 @@ export LDAI_OUTPUT="Digisto-POS-${VERSION}-x86_64.AppImage"
         --library "${PQ_LIB}" \
         --library "${UUID_LIB}" \
         --library "${SHADERTOOLS_LIB}" \
+        --library "${OPENGL_LIB}" \
         --desktop-file "${ROOT}/packaging/digisto-pos.desktop" \
         --icon-file "${ROOT}/packaging/digisto-pos.png" \
         --plugin qt
 )
 
 link_sonames "${APPDIR}/usr/lib"
+
+# linuxdeploy ships libqwayland.so and the shell/decoration plugins, but not
+# the client buffer integration. On Wayland that plugin is what creates the
+# OpenGL context; without it Qt Quick aborts ("Failed to initialize graphics
+# backend for OpenGL").
+install_qt_plugin() {
+    local rel="$1"
+    local src="${QT_ROOT_DIR}/plugins/${rel}"
+    local dest="${APPDIR}/usr/plugins/${rel}"
+    if [[ ! -f "${src}" ]]; then
+        echo "Qt is missing plugins/${rel}." >&2
+        exit 1
+    fi
+    mkdir -p "$(dirname "${dest}")"
+    cp -a "${src}" "${dest}"
+}
+install_qt_plugin wayland-graphics-integration-client/libqt-plugin-wayland-egl.so
+install_qt_plugin xcbglintegrations/libqxcb-glx-integration.so
+install_qt_plugin xcbglintegrations/libqxcb-egl-integration.so
 
 for name in \
     digisto-pos \
@@ -173,6 +198,10 @@ for name in \
     libQt6Widgets.so.6 \
     libQt6PrintSupport.so.6 \
     libQt6ShaderTools.so.6 \
+    libQt6OpenGL.so.6 \
+    libqt-plugin-wayland-egl.so \
+    libqxcb-glx-integration.so \
+    libqxcb-egl-integration.so \
     libpq.so.5 \
     libuuid.so.1 \
     libcups.so.2 \

@@ -29,6 +29,8 @@ jobs:
             libpq-dev \
             uuid-dev \
             libcups2 \
+            libegl1 \
+            libwayland-egl1 \
             libfuse2 \
             file \
             curl \
