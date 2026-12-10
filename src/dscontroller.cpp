@@ -8,6 +8,7 @@
 #include <QTimeZone>
 #include <QStandardPaths>
 #include <QUrl>
+#include <QDesktopServices>
 #include <QDebug>
 #include "qaesencryption.h"
 #include "globals.h"
@@ -558,6 +559,20 @@ QString DsController::saveStockImportSample()
     QFile::setPermissions(destPath, QFileDevice::ReadOwner | QFileDevice::WriteOwner
                           | QFileDevice::ReadGroup | QFileDevice::ReadOther);
     return destPath;
+}
+
+bool DsController::openContainingFolder(const QString &filePath)
+{
+    QString path = filePath.trimmed();
+    if (path.startsWith(QStringLiteral("file://"))) {
+        path = QUrl(path).toLocalFile();
+    }
+    const QFileInfo info(path);
+    const QString dir = info.isDir() ? info.absoluteFilePath() : info.absolutePath();
+    if (dir.isEmpty() || !QFileInfo::exists(dir)) {
+        return false;
+    }
+    return QDesktopServices::openUrl(QUrl::fromLocalFile(dir));
 }
 
 QVariantList DsController::readStoredPaymentMethods() const

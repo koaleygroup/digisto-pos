@@ -1,76 +1,177 @@
 import QtQuick
-import QtQuick.Dialogs
-import Qt.labs.platform
-import QtQuick.Controls.Basic
+import QtQuick.Controls
+import QtQuick.Layouts
 import app.digisto.modules
 
 import "../../controls"
-import "../../popups"
 
 DsPage {
     id: root
-    title: qsTr("Onboarding Page")
+    title: qsTr("Welcome")
     headerShown: false
 
-    DsCard {
-        width: 400
-        height: col.height + 2*Theme.baseSpacing
-        anchors.centerIn: parent
+    readonly property var features: [
+        {
+            icon: IconType.cashRegister,
+            title: qsTr("Till"),
+            body: qsTr("Ring up a sale, take the payments you have switched on, and print a receipt.")
+        },
+        {
+            icon: IconType.packageBox,
+            title: qsTr("Stock"),
+            body: qsTr("Keep products, receive goods, and export a price list for the shelf.")
+        },
+        {
+            icon: IconType.books,
+            title: qsTr("Books"),
+            body: qsTr("Review sales for today, or for a week, a month, or a range you choose.")
+        },
+        {
+            icon: IconType.creditCard,
+            title: qsTr("Clients"),
+            body: qsTr("Keep credit customers and record the payments they make against what they owe.")
+        },
+        {
+            icon: IconType.users,
+            title: qsTr("Staff"),
+            body: qsTr("Tellers, managers, and stock managers each sign in with their own account.")
+        }
+    ]
 
-        Column {
-            id: col
-            width: parent.width - 2*Theme.baseSpacing
-            spacing: Theme.xsSpacing
-            anchors.centerIn: parent
+    Flickable {
+        id: scroller
+        anchors.fill: parent
+        contentWidth: width
+        contentHeight: Math.max(height, panel.implicitHeight + Theme.baseSpacing * 2)
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
+        flickableDirection: Flickable.VerticalFlick
 
-            Image {
-                height: 100
-                source: "qrc:/assets/imgs/logo-nobg.png"
-                fillMode: Image.PreserveAspectFit
-                anchors.horizontalCenter: parent.horizontalCenter
+        RowLayout {
+            id: panel
+            width: Math.min(scroller.width - Theme.baseSpacing * 2, 880)
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: panel.implicitHeight + Theme.baseSpacing * 2 < scroller.height
+               ? Math.round((scroller.height - panel.implicitHeight) / 2)
+               : Theme.baseSpacing
+            spacing: Theme.lgSpacing
+
+            ColumnLayout {
+                Layout.preferredWidth: 300
+                Layout.maximumWidth: 340
+                Layout.alignment: Qt.AlignTop
+                spacing: Theme.xsSpacing
+
+                Image {
+                    Layout.preferredHeight: 72
+                    Layout.preferredWidth: 72
+                    Layout.alignment: Qt.AlignLeft
+                    source: "qrc:/assets/imgs/logo-nobg.png"
+                    fillMode: Image.PreserveAspectFit
+                }
+
+                DsLabel {
+                    text: qsTr("Digisto")
+                    fontSize: Theme.h1
+                    fontWeight: Font.Medium
+                }
+
+                DsLabel {
+                    text: qsTr("Version %1").arg(Qt.application.version || "0.26.0")
+                    fontSize: Theme.smFontSize
+                    color: Theme.txtHintColor
+                }
+
+                DsLabel {
+                    Layout.fillWidth: true
+                    Layout.topMargin: Theme.btnRadius
+                    text: qsTr("Counter sales, stock, and credit in one till.")
+                    fontSize: Theme.baseFontSize
+                    color: Theme.txtPrimaryColor
+                    wrapMode: Text.WordWrap
+                }
+
+                DsLabel {
+                    Layout.fillWidth: true
+                    Layout.topMargin: Theme.btnRadius
+                    text: qsTr("The first sign-in creates the owner. After that, staff and admins use their own accounts.")
+                    fontSize: Theme.smFontSize
+                    color: Theme.txtHintColor
+                    wrapMode: Text.WordWrap
+                }
+
+                DsButton {
+                    Layout.topMargin: Theme.smSpacing
+                    Layout.alignment: Qt.AlignLeft
+                    endIcon: IconType.arrowRight
+                    text: qsTr("Sign in")
+                    onClicked: root.goToLogin()
+                }
             }
 
-            DsLabel {
-                topPadding: Theme.baseSpacing
-                bottomPadding: Theme.smSpacing
-                text: qsTr("Digisto")
-                fontSize: Theme.h2
-                anchors.horizontalCenter: parent.horizontalCenter
-            }
+            ColumnLayout {
+                Layout.fillWidth: true
+                Layout.alignment: Qt.AlignTop
+                spacing: Theme.smSpacing
 
-            DsLabel {
-                text: qsTr("Sell Faster, Manage Smarter")
-                fontSize: Theme.smFontSize
-                anchors.horizontalCenter: parent.horizontalCenter
-            }
+                DsLabel {
+                    Layout.fillWidth: true
+                    text: qsTr("What you can do")
+                    fontSize: Theme.lgFontSize
+                    color: Theme.txtHintColor
+                }
 
-            Item { height: 1; width: 1}
+                Repeater {
+                    model: root.features
 
-            DsButton {
-                endIcon: IconType.arrowRight
-                fontSize: Theme.xlFontSize
-                text: qsTr("Let's Go!")
-                onClicked: goToLogin()
+                    delegate: RowLayout {
+                        required property var modelData
+                        Layout.fillWidth: true
+                        spacing: Theme.xsSpacing
 
-                anchors.horizontalCenter: parent.horizontalCenter
+                        Rectangle {
+                            Layout.preferredWidth: 36
+                            Layout.preferredHeight: 36
+                            Layout.alignment: Qt.AlignTop
+                            radius: Theme.btnRadius
+                            color: Theme.baseAlt1Color
+
+                            DsIcon {
+                                anchors.centerIn: parent
+                                iconType: modelData.icon
+                                iconSize: 18
+                                iconColor: Theme.txtPrimaryColor
+                            }
+                        }
+
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 2
+
+                            DsLabel {
+                                Layout.fillWidth: true
+                                text: modelData.title
+                                fontSize: Theme.lgFontSize
+                            }
+
+                            DsLabel {
+                                Layout.fillWidth: true
+                                text: modelData.body
+                                fontSize: Theme.smFontSize
+                                color: Theme.txtHintColor
+                                wrapMode: Text.WordWrap
+                            }
+                        }
+                    }
+                }
             }
         }
     }
 
-    Timer {
-        id: gotologinTimer
-        interval: 3000
-        repeat: false
-        onTriggered: goToLogin()
-    }
-
     function goToLogin() {
-        gotologinTimer.stop()
         navigationStack.push("qrc:/ui/views/auth/Login.qml",
                              {
                                  stack: navigationStack
                              }, StackView.Immediate)
     }
-
-    Component.onCompleted: gotologinTimer.restart()
 }

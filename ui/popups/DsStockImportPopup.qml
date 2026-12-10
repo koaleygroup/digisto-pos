@@ -190,7 +190,10 @@ DsPopup {
             toast.error(qsTr("The sample workbook could not be saved."))
             return
         }
-        toast.success(qsTr("Sample saved to ") + path)
+        if (dsController.openContainingFolder(path))
+            toast.success(qsTr("Sample workbook saved"))
+        else
+            toast.success(qsTr("Sample saved to ") + path)
     }
 
     background: Rectangle {

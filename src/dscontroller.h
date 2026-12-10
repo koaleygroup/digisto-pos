@@ -107,6 +107,9 @@ public:
     // Copy the sample workbook to Documents/Digisto and return that path.
     Q_INVOKABLE QString saveStockImportSample();
 
+    // Open the folder that contains a saved export. Returns false if the folder cannot be shown.
+    Q_INVOKABLE bool openContainingFolder(const QString &filePath);
+
     // Business profile with name fallbacks for receipts / exports.
     Q_INVOKABLE QVariantMap resolvedBusinessProfile() const;
 

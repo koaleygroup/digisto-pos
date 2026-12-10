@@ -656,10 +656,14 @@ DsPage {
             return
         }
         var path = receiptPrinter.savePriceListPdf(res.data.items || [], dsController.resolvedBusinessProfile())
-        if (path)
-            toast.success(qsTr("Price list saved to ") + path)
-        else
+        if (!path) {
             toast.error(qsTr("Could not write the price list"))
+            return
+        }
+        if (dsController.openContainingFolder(path))
+            toast.success(qsTr("Price list saved"))
+        else
+            toast.success(qsTr("Price list saved to ") + path)
     }
 
     Requests {
