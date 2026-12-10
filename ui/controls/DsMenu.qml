@@ -23,7 +23,7 @@ DsButton {
         if (!hovered)
             return
         var popupHeight = menulv.height + Theme.smSpacing / 2
-        var bottom = mapToItem(mainApp, 0, height + Theme.smSpacing / 2 + popupHeight).y
+        var bottom = mapToItem(mainApp.contentItem, 0, height + Theme.smSpacing / 2 + popupHeight).y
         opensUpward = bottom > mainApp.height - Theme.smSpacing
         popup.open()
     }
