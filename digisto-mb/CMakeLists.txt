@@ -15,8 +15,11 @@ add_library(digisto-mb SHARED
 
 target_compile_definitions(digisto-mb PRIVATE NO_OLD_WC_NAMES NO_OLD_MD5_NAME)
 
-# cmake -B build -DCMAKE_PREFIX_PATH=/path/to/mantisbase-[linux/win/mac]-cpp-dev
-set(MantisBase_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../3rdParty/mantisbase/cmake)
+# Default to the in-tree Linux package. Windows/macOS CI passes
+# -DMantisBase_DIR=<platform-cpp-dev>/cmake for the matching headers + libs.
+if(NOT MantisBase_DIR)
+    set(MantisBase_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../3rdParty/mantisbase/cmake")
+endif()
 find_package(MantisBase REQUIRED)
 target_link_libraries(digisto-mb PRIVATE mantisbase::shared)
 
@@ -25,10 +28,17 @@ set_target_properties(digisto-mb PROPERTIES
     INSTALL_RPATH "$ORIGIN"
 )
 install(TARGETS digisto-mb
+    RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
     LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+    ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
 )
 get_target_property(_MB_SHARED_LIB mantisbase::shared IMPORTED_LOCATION)
-install(FILES "${_MB_SHARED_LIB}" DESTINATION ${CMAKE_INSTALL_LIBDIR})
+if(WIN32)
+    install(FILES "${_MB_SHARED_LIB}" DESTINATION ${CMAKE_INSTALL_BINDIR})
+else()
+    install(FILES "${_MB_SHARED_LIB}" DESTINATION ${CMAKE_INSTALL_LIBDIR})
+endif()
+
 
 target_link_libraries(digisto-mb
     PRIVATE

@@ -26,13 +26,13 @@ Set `DIGISTO_MB_DEV=false` to disable MantisBase dev mode (it defaults to enable
 - `digisto-mb/` — MantisBase host, schema, commerce routes
 - `docs/` — documentation (also rendered at [digisto.app/docs](https://digisto.app/docs))
 - `website/` — marketing site, docs renderer, and blog
-- `packaging/` — AppImage build scripts
+- `packaging/` — Linux AppImage and Windows windeployqt packaging scripts
 
 Version constants live in `src/config.hpp` (`DIGISTO_VERSION`), generated from CMake.
 
 ## Releases
 
-GitHub Actions build the Linux AppImage on tagged releases. Asset names follow `Digisto-POS-<semver>-x86_64.AppImage`. Pre-release tags (for example `-beta.N`) publish to the same Releases page during alpha.
+GitHub Actions build the Linux AppImage and a Windows runnable zip on tagged releases. Asset names follow `Digisto-POS-<semver>-x86_64.AppImage` and `Digisto-POS-<semver>-windows-x86_64.zip`. Pre-release tags (for example `-beta.N`) publish to the same Releases page during alpha.
 
 ## Contributing
 

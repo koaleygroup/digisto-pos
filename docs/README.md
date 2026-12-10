@@ -5,7 +5,7 @@ Digisto is a Qt/C++ point-of-sale and inventory desktop app. These pages cover i
 ## Getting started
 
 - [Getting started](getting-started.md): first sign-in, owner account, and opening the till
-- [Download](download.md): Linux AppImage from GitHub Releases
+- [Download](download.md): Linux AppImage and Windows zip from GitHub Releases
 
 ## Using Digisto
 
