@@ -9,6 +9,7 @@ Rectangle {
     color: Theme.bodyColor
 
     signal navigate(string view, string action)
+    signal utilityRequested(string id)
     signal profileRequested(Item anchor)
 
     property string menuView: ""
@@ -255,7 +256,11 @@ Rectangle {
                                 var isViewList = root.menuIsViewList
                                 var view = root.menuView
                                 menuPopup.close()
-                                if (isViewList)
+                                if (entry.kind === "popup")
+                                    root.utilityRequested(entry.id)
+                                else if (entry.kind === "page")
+                                    root.navigate(entry.view || view, "")
+                                else if (isViewList)
                                     root.navigate(entry.view, "")
                                 else
                                     root.navigate(view, entry.id)

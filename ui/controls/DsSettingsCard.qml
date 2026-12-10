@@ -30,18 +30,24 @@ Rectangle {
             Column {
                 id: hcol
                 spacing: Theme.btnRadius
+                height: implicitHeight
                 anchors.left: parent.left
                 anchors.right: actionrow.left
+                anchors.rightMargin: Theme.xsSpacing
 
                 DsLabel {
                     id: _title
                     width: parent.width
                     fontSize: Theme.xlFontSize
                     color: Theme.txtPrimaryColor
+                    elide: Text.ElideRight
                 }
 
                 DsLabel {
                     id: _desc
+                    width: parent.width
+                    visible: text !== ""
+                    wrapMode: Text.WordWrap
                     fontSize: Theme.xsFontSize
                     color: Theme.txtHintColor
                     bottomPadding: Theme.xsSpacing

@@ -29,6 +29,12 @@ Item {
             onNavigate: function(view, action) {
                 requestNavigation(view, action)
             }
+            onUtilityRequested: function(id) {
+                if (id === "about")
+                    aboutPopup.open()
+                else
+                    helpDrawer.open()
+            }
             onProfileRequested: function(anchor) {
                 profilePopup.openUnder(anchor)
             }
@@ -50,6 +56,14 @@ Item {
 
     DsUserProfileContextPopup {
         id: profilePopup
+    }
+
+    DsHelpDrawer {
+        id: helpDrawer
+    }
+
+    DsAboutPopup {
+        id: aboutPopup
     }
 
     function requestNavigation(view, action) {

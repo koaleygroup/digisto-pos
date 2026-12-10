@@ -10,331 +10,178 @@ DsSettingsStackPage {
     title: qsTr("Account")
 
     DsSettingsCard {
-        id: accountdetailscard
         width: root.width
-        title: qsTr("Account Details")
-        desc: qsTr("User account information.")
-
-        property bool updateUserBtnShown: false
-
-        actions: [
-            DsButton {
-                visible: accountdetailscard.updateUserBtnShown
-                text: qsTr("Update User")
-                onClicked: updateUser()
-            }
-        ]
+        title: qsTr("Signed in")
+        desc: qsTr("This till is using the account below.")
 
         RowLayout {
-            spacing: Theme.xsSpacing
             width: parent.width
+            spacing: Theme.smSpacing
 
             Rectangle {
-                radius: height/2
+                radius: height / 2
                 color: Theme.bodyColor
-                Layout.fillHeight: true
-                Layout.preferredWidth: height
+                Layout.preferredWidth: 64
+                Layout.preferredHeight: 64
 
                 DsImage {
                     source: "qrc:/assets/imgs/no-profile.jpg"
-                    radius: height/2
+                    radius: height / 2
                     anchors.fill: parent
                 }
             }
 
-            Column {
-                spacing: Theme.xsSpacing
+            ColumnLayout {
                 Layout.fillWidth: true
+                spacing: Theme.btnRadius
 
-                RowLayout {
-                    width: parent.width
-                    spacing: Theme.xsSpacing
-
-                    DsInputWithLabel {
-                        readOnly: true
-                        mandatory: true
-                        color: Theme.bodyColor
-                        label: qsTr("Fullname")
-                        text: (dsController.loggedUser && dsController.loggedUser.name) ?
-                                  dsController.loggedUser.name: ""
-                        input.placeholderText: qsTr("John Doe")
-                        Layout.fillWidth: true
-                    }
-
-                    DsInputWithLabel {
-                        readOnly: true
-                        mandatory: true
-                        color: Theme.bodyColor
-                        label: qsTr("Mobile")
-                        text: getNumber(dsController.loggedUser.mobile)
-                        input.placeholderText: qsTr("(+1) 234 567 89")
-                        Layout.fillWidth: true
-
-                        function getNumber(mobile) {
-                            if(!mobile) return ''
-                            return `(${mobile.dial_code ? mobile.dial_code : '+--'}) ${mobile.number ? mobile.number : 'xxx xxx xxx'}`
-                        }
-                    }
-
-                    //     DsInputMobileNumber {
-                    //         id: usermobile
-                    //         readOnly: true
-                    //         mandatory: true
-                    //         color: Theme.bodyColor
-                    //         text: getNumber(dsController.loggedUser.mobile)
-                    //         label: qsTr("Mobile Number")
-                    //         input.placeholderText: qsTr("ie. 712234123")
-                    //         Layout.fillWidth: true
-
-                    //         secondaryActionLabel.visible: false
-
-                    //         function getNumber(mobile) {
-                    //             // Set mobile number
-                    //             text = mobile.number ? mobile.number : ''
-
-                    //             // Set Dial Code
-                    //             if(mobile.dial_code)
-                    //                 usermobile.findAndSetCountryByDialCode(mobile.dial_code)
-                    //         }
-                    //     }
-
+                DsLabel {
+                    text: displayName()
+                    fontSize: Theme.h2
+                    color: Theme.txtPrimaryColor
+                    elide: Text.ElideRight
+                    Layout.fillWidth: true
                 }
 
-                RowLayout {
-                    width: parent.width
-                    spacing: Theme.xsSpacing
-
-                    DsInputWithLabel {
-                        readOnly: true
-                        mandatory: true
-                        color: Theme.bodyColor
-                        text: (dsController.organization && dsController.organization.name) ?
-                                  dsController.organization.name : ""
-                        label: qsTr("Organization")
-                        input.placeholderText: "Some Org."
-                        Layout.fillWidth: true
-                    }
-
-                    DsInputWithLabel {
-                        readOnly: true
-                        mandatory: true
-                        color: Theme.bodyColor
-                        text: formatDate(dsController.loggedUser.created)
-                        label: qsTr("Date Joined")
-                        input.placeholderText: "2020-12-11"
-                        Layout.fillWidth: true
-
-                        function formatDate(dt) {
-                            if(!dt) return ''
-                            var date = new Date(dt)
-                            return Qt.formatDateTime(date, 'dd/MM/yyyy hh:mm AP')
-                        }
-                    }
+                DsLabel {
+                    text: roleLabel()
+                    fontSize: Theme.smFontSize
+                    color: Theme.txtHintColor
+                    elide: Text.ElideRight
+                    Layout.fillWidth: true
                 }
             }
         }
-    }
 
-    // TODO
-    // Update user email
-    DsSettingsCard {
-        id: accountemailcard
-        width: root.width
-        title: qsTr("Account Email")
-        desc: qsTr("Update user email.")
-        visible: false
+        DsSettingsRowLabel {
+            label: qsTr("Email")
+            value: userEmail()
+        }
 
-        property bool updateEmailBtnShown: !(newemailinput.text.trim()==="" &&
-                                             newemailinputconf.text.trim()==="" &&
-                                             passwordinputemailupdate.text.trim()===""
-                                             )
+        DsSettingsRowLabel {
+            label: qsTr("Mobile")
+            value: mobileLabel()
+        }
 
-        actions: [
-            DsButton {
-                visible: accountemailcard.updateEmailBtnShown
-                text: qsTr("Update Email")
-                onClicked: updateEmail()
-            }
-        ]
+        DsSettingsRowLabel {
+            label: qsTr("Organization")
+            value: (dsController.organization && dsController.organization.name)
+                   ? dsController.organization.name : ""
+        }
+
+        DsSettingsRowLabel {
+            label: qsTr("Joined")
+            value: joinedLabel()
+        }
+
+        Rectangle {
+            width: parent.width
+            height: 1
+            color: Theme.baseAlt3Color
+        }
 
         RowLayout {
             width: parent.width
+            spacing: Theme.smSpacing
 
-            DsInputWithLabel {
-                id: newemailinput
-                mandatory: true
-                color: Theme.bodyColor
-                label: qsTr("New Email")
-                input.placeholderText: qsTr("user@email.com")
+            DsLabel {
+                text: qsTr("End the session on this till.")
+                fontSize: Theme.baseFontSize
+                color: Theme.txtHintColor
+                wrapMode: Text.WordWrap
                 Layout.fillWidth: true
+                Layout.alignment: Qt.AlignVCenter
             }
 
-            DsInputWithLabel {
-                id: newemailinputconf
-                mandatory: true
-                color: Theme.bodyColor
-                label: qsTr("Confirm Email")
-                input.placeholderText: qsTr("user@email.com")
-                Layout.fillWidth: true
-            }
-
-            DsInputWithLabel {
-                id: passwordinputemailupdate
-                mandatory: true
-                color: Theme.bodyColor
-                isPasswordInput: true
-                label: qsTr("Account Password")
-                input.placeholderText: "********"
-                Layout.fillWidth: true
+            DsButton {
+                text: qsTr("Sign out")
+                bgColor: Theme.dangerAltColor
+                textColor: Theme.dangerColor
+                endIcon: IconType.logout
+                Layout.alignment: Qt.AlignVCenter
+                onClicked: signOut()
             }
         }
     }
 
     DsSettingsCard {
-        id: accountpasswordcard
+        id: passwordCard
         width: root.width
-        title: qsTr("Account Password")
-        desc: qsTr("Update user password.")
+        title: qsTr("Password")
+        desc: qsTr("Change the password you sign in with. If you can't remember it, a temporary one can be emailed to you.")
 
-        // function resetCard() {
-        //     oldpasswordInput.text = ""
-        //     newpasswordInput.text = ""
-        //     cnewpasswordInput.text = ""
-        // }
-
-        property bool updatePasswordBtnShown: !(oldpasswordInput.text.trim()==="" &&
-                                                newpasswordInput.text.trim()==="" &&
-                                                cnewpasswordInput.text.trim()==="")
+        readonly property bool canUpdate: oldpasswordInput.text.trim() !== ""
+                                          || newpasswordInput.text.trim() !== ""
+                                          || cnewpasswordInput.text.trim() !== ""
 
         actions: [
             DsButton {
-                visible: accountpasswordcard.updatePasswordBtnShown
-                text: qsTr("Update Password")
-                bgColor: Theme.warningAltColor
+                visible: passwordCard.canUpdate
+                text: qsTr("Update password")
+                busy: changepasswordRequest.running
+                bgColor: Theme.successColor
+                textColor: Theme.baseColor
                 onClicked: updatePassword()
             }
         ]
 
-        RowLayout {
-            width: parent.width
+        Column {
+            width: Math.min(parent.width, Theme.smWrapperWidth)
+            spacing: Theme.xsSpacing
 
             DsInputWithLabel {
                 id: oldpasswordInput
+                width: parent.width
                 mandatory: true
-                input.placeholderText: qsTr("********")
-                label: qsTr("Old Password")
+                isPasswordInput: true
                 color: Theme.bodyColor
-                Layout.fillWidth: true
+                label: qsTr("Current password")
+                input.placeholderText: qsTr("Current password")
             }
 
             DsInputWithLabel {
                 id: newpasswordInput
+                width: parent.width
                 mandatory: true
-                label: qsTr("New Password")
-                input.placeholderText: qsTr("********")
+                isPasswordInput: true
                 color: Theme.bodyColor
-                Layout.fillWidth: true
+                label: qsTr("New password")
+                input.placeholderText: qsTr("At least 8 characters")
             }
 
             DsInputWithLabel {
                 id: cnewpasswordInput
+                width: parent.width
                 mandatory: true
                 isPasswordInput: true
-                label: qsTr("Confirm New Password")
                 color: Theme.bodyColor
-                input.placeholderText: qsTr("********")
-                Layout.fillWidth: true
+                label: qsTr("Confirm new password")
+                input.placeholderText: qsTr("Repeat the new password")
             }
         }
-    }
-
-    DsSettingsCard {
-        id: passwordresetcard
-        width: root.width
-        title: qsTr("Password Reset")
-        desc: qsTr("A temporary password will be sent to your associated email.")
 
         RowLayout {
             width: parent.width
+            spacing: Theme.smSpacing
 
             DsLabel {
-                text: qsTr("Request password reset")
-                fontSize: Theme.baseFontSize
-                color: Theme.txtPrimaryColor
+                text: qsTr("Forgot it? A temporary password is sent to your email.")
+                fontSize: Theme.smFontSize
+                color: Theme.txtHintColor
+                wrapMode: Text.WordWrap
                 Layout.fillWidth: true
                 Layout.alignment: Qt.AlignVCenter
             }
 
             DsButton {
-                endIcon: IconType.arrowNarrowRight
-                text: qsTr("Reset")
+                text: qsTr("Send email")
+                busy: resetpasswordRequest.running
                 Layout.alignment: Qt.AlignVCenter
-
                 onClicked: resetPassword()
             }
         }
     }
 
-    DsSettingsCard {
-        width: root.width
-        title: qsTr("Sign Out")
-        desc: qsTr("End the current logged in session.")
-
-        DsButton {
-            bgColor: Theme.dangerAltColor
-            textColor: Theme.dangerColor
-            endIcon: IconType.logout
-            text: qsTr("Sign Out")
-            Layout.alignment: Qt.AlignVCenter
-            onClicked: signOut()
-        }
-    }
-
-    RowLayout {
-        visible: false
-        width: root.width
-        spacing: Theme.xsSpacing
-
-        Rectangle {
-            color: Theme.dangerColor
-            height: 1
-            Layout.fillWidth: true
-            Layout.alignment: Qt.AlignVCenter
-        }
-
-        DsLabel {
-            color: Theme.dangerColor
-            text: qsTr("DANGER")
-        }
-
-        Rectangle {
-            color: Theme.dangerColor
-            height: 1
-            Layout.fillWidth: true
-            Layout.alignment: Qt.AlignVCenter
-        }
-    }
-
-    DsSettingsCard {
-        visible: false
-        width: root.width
-        title: qsTr("Delete Account")
-        desc: qsTr("This removes user account data and some associated actions. This can't be undone.")
-
-        property bool orgAllowsDeletingAccount: (dsController.organization &&
-                                                 dsController.organization.settings &&
-                                                 dsController.organization.settings.users_can_delete_own_accounts) ? true : false
-
-        DsButton {
-            bgColor: Theme.dangerAltColor
-            textColor: Theme.dangerColor
-            text: qsTr("Delete Account")
-            Layout.alignment: Qt.AlignVCenter
-            onClicked: deleteAccount()
-        }
-    }
-
-    // Page resources
     Requests {
         id: resetpasswordRequest
         baseUrl: dsController.baseUrl
@@ -350,127 +197,148 @@ DsSettingsStackPage {
         method: "PATCH"
     }
 
-    function updateUser() {
-
+    function displayName() {
+        var user = dsController.loggedUser || {}
+        if (!user.name || String(user.name).trim() === "")
+            return qsTr("Account")
+        return user.name
     }
 
-    function updateEmail() {
+    function roleLabel() {
+        var user = dsController.loggedUser || {}
+        if (!user.role)
+            return qsTr("Staff")
+        return Utils.toSentenceCase(String(user.role).replace(/_/g, " "))
+    }
 
+    function userEmail() {
+        var user = dsController.loggedUser || {}
+        return user.email ? user.email : ""
+    }
+
+    function mobileLabel() {
+        var user = dsController.loggedUser || {}
+        var mobile = user.mobile
+        if (!mobile)
+            return ""
+        var dial = mobile.dial_code ? mobile.dial_code : "+--"
+        var number = mobile.number ? mobile.number : ""
+        if (number === "")
+            return ""
+        return dial + " " + number
+    }
+
+    function joinedLabel() {
+        var user = dsController.loggedUser || {}
+        if (!user.created)
+            return ""
+        var date = new Date(user.created)
+        if (isNaN(date.getTime()))
+            return ""
+        return Qt.formatDateTime(date, "dd MMM yyyy")
+    }
+
+    function clearPasswordFields() {
+        oldpasswordInput.text = ""
+        newpasswordInput.text = ""
+        cnewpasswordInput.text = ""
+        oldpasswordInput.hasError = false
+        newpasswordInput.hasError = false
+        cnewpasswordInput.hasError = false
     }
 
     function updatePassword() {
-        var oldpassword = oldpasswordInput.input.text.trim()
-        var newpassword = newpasswordInput.input.text.trim()
-        var cnewpassword = cnewpasswordInput.input.text.trim()
+        var oldpassword = oldpasswordInput.text.trim()
+        var newpassword = newpasswordInput.text.trim()
+        var cnewpassword = cnewpasswordInput.text.trim()
 
-        if(oldpassword < 5) {
-            oldpasswordInput.hasError = true;
-            oldpasswordInput.errorString = qsTr("Old password is too short!")
-            return;
+        oldpasswordInput.hasError = false
+        newpasswordInput.hasError = false
+        cnewpasswordInput.hasError = false
+
+        if (oldpassword.length < 5) {
+            oldpasswordInput.hasError = true
+            oldpasswordInput.errorString = qsTr("Current password is too short.")
+            return
         }
 
-        if(newpassword.length < 8) {
-            newpasswordInput.hasError = true;
-            newpasswordInput.errorString = qsTr("New password is too short!")
-            return;
+        if (newpassword.length < 8) {
+            newpasswordInput.hasError = true
+            newpasswordInput.errorString = qsTr("New password needs at least 8 characters.")
+            return
         }
 
-        if(newpassword !== cnewpassword) {
-            toast.warning(qsTr("New passwords do not match!"))
-            return;
+        if (newpassword !== cnewpassword) {
+            cnewpasswordInput.hasError = true
+            cnewpasswordInput.errorString = qsTr("New passwords do not match.")
+            return
         }
 
-        if(newpassword === oldpassword) {
-            toast.error(qsTr("Old password cannot be set as a new password!"))
-            return;
+        if (newpassword === oldpassword) {
+            newpasswordInput.hasError = true
+            newpasswordInput.errorString = qsTr("Choose a password that is different from the current one.")
+            return
         }
 
-        var body = {
-            password:                   newpassword,
-            passwordConfirm:            cnewpassword,
-            oldPassword:                oldpassword,
-            name:                       dsController.loggedUser.name,
-            permissions:                dsController.loggedUser.permissions,
-            mobile:                     dsController.loggedUser.mobile,
-            reset_password_on_login:    false,
-        }
-
-        var query = {
-            expand: "organization"
-        }
-
+        var user = dsController.loggedUser || {}
         changepasswordRequest.clear()
-        changepasswordRequest.query = query;
-        changepasswordRequest.body = body;
-        changepasswordRequest.path = `/api/v1/entities/tellers/${dsController.loggedUser.id}`
-        var res = changepasswordRequest.send();
+        changepasswordRequest.query = { expand: "organization" }
+        changepasswordRequest.body = {
+            password: newpassword,
+            passwordConfirm: cnewpassword,
+            oldPassword: oldpassword,
+            name: user.name,
+            permissions: user.permissions,
+            mobile: user.mobile,
+            reset_password_on_login: false
+        }
+        changepasswordRequest.path = "/api/v1/entities/tellers/" + user.id
+        var res = changepasswordRequest.send()
 
-        // console.log(JSON.stringify(res))
+        if (res.status === 200) {
+            var updated = res.data
+            var orgDataExists = updated && updated.expand && updated.expand.organization
+            var org = (!updated || updated.organization === "" || !orgDataExists)
+                    ? null : updated.expand.organization
 
-        if(res.status===200) {
-            // Extract data
-            var user = res.data
-            var orgDataExists = user.hasOwnProperty('expand') &&
-                    user.expand.hasOwnProperty('organization')
-            var org = (user.organization==='' || !orgDataExists) ?
-                        null : user.expand.organization
+            if (updated && updated.id !== "")
+                dsController.loggedUser = updated
 
-            if(user && user.id !== "") {
-                // Set new values to settings
-                dsController.loggedUser = user;
+            if (org && org.id !== "") {
+                dsController.organization = org
+                dsController.workspaceId = org.id
             }
 
-            // Update org details if valid
-            if(org && org.id!=='') {
-                dsController.organization = org ? org : {};
-                dsController.workspaceId = org ? org.id : '';
-            }
-
-            // Show toast message
-            toast.success(qsTr("Password was reset, use your new password in your next login!"))
-
-            // Clear card
-            accountpasswordcard.resetCard()
-
+            clearPasswordFields()
+            toast.success(qsTr("Password updated. Use it the next time you sign in."))
         } else {
-            // console.log(JSON.stringify(res))
-            // User creation failed
-            messageBox.showMessage(
-                        qsTr("Change Password Failed"),
-                        res.data.message ?
-                            res.data.message : res.error ?
-                                res.error : qsTr("We couldn't complete this request, please try again later.")
-                        )
+            var detail = (res.data && res.data.message) ? res.data.message
+                    : (res.error ? res.error
+                                 : qsTr("We couldn't complete this request, please try again later."))
+            toast.error(detail)
         }
     }
 
-
     function resetPassword() {
-        // Check for valid user email before we proceed
-        if(!dsController.loggedUser || dsController.loggedUser.email==='') {
-            toast.error(qsTr("Invalid user email record found, something isn't  right!"))
+        var user = dsController.loggedUser || {}
+        if (!user.email || user.email === "") {
+            toast.error(qsTr("This account has no email address on file."))
             return
         }
 
         resetpasswordRequest.clear()
-        resetpasswordRequest.body = {
-            email: dsController.loggedUser.email
-        }
+        resetpasswordRequest.body = { email: user.email }
+        var res = resetpasswordRequest.send()
 
-        const res = resetpasswordRequest.send()
-
-        if(res.status===204) {
-            toast.success(qsTr("Request submitted, check your email."))
-        } else {
-            toast.error(res.data.message)
-        }
+        if (res.status === 204)
+            toast.success(qsTr("Request submitted. Check your email."))
+        else
+            toast.error((res.data && res.data.message)
+                        ? res.data.message
+                        : qsTr("Could not send the temporary password."))
     }
 
     function signOut() {
         DsMain.logout()
-    }
-
-    function deleteAccount() {
-
     }
 }

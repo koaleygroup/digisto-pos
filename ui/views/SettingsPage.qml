@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Controls.Basic
 import app.digisto.modules
 
 import "../controls"
@@ -8,91 +7,145 @@ import "settings"
 
 DsPage {
     id: root
-    title: qsTr("Admin")
+    title: qsTr("Settings")
     headerShown: false
 
-    property string currentSettingsLabel: qsTr("General")
+    property string section: "general"
     property int consumedSerial: -1
 
-    onCurrentSettingsLabelChanged: switchTo(currentSettingsLabel)
+    readonly property var sections: [
+        { id: "general", label: qsTr("General"), icon: IconType.adjustments },
+        { id: "business", label: qsTr("Business"), icon: IconType.buildingStore },
+        { id: "payments", label: qsTr("Payments"), icon: IconType.creditCard },
+        { id: "account", label: qsTr("Account"), icon: IconType.user }
+    ]
 
-    ColumnLayout {
+    RowLayout {
         anchors.fill: parent
-        spacing: Theme.smSpacing
+        spacing: 0
 
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.preferredHeight: Theme.lgBtnHeight
-            Layout.leftMargin: Theme.baseSpacing
-            Layout.rightMargin: Theme.baseSpacing
-            Layout.topMargin: Theme.smSpacing
-            spacing: Theme.smSpacing
+        Rectangle {
+            Layout.preferredWidth: Theme.pageSidebarWidth
+            Layout.minimumWidth: 180
+            Layout.maximumWidth: Theme.pageSidebarWidth
+            Layout.fillHeight: true
+            color: Theme.baseColor
 
-            DsLabel {
-                fontSize: Theme.h1
-                color: Theme.txtHintColor
-                text: root.title
-                Layout.alignment: Qt.AlignVCenter
+            Rectangle {
+                width: 1
+                height: parent.height
+                color: Theme.baseAlt1Color
+                anchors.right: parent.right
             }
 
-            DsLabel {
-                fontSize: Theme.h1
-                color: Theme.txtHintColor
-                text: qsTr("/")
-                Layout.alignment: Qt.AlignVCenter
-            }
+            Column {
+                id: navCol
+                anchors.fill: parent
+                anchors.margins: Theme.smSpacing
+                anchors.rightMargin: Theme.smSpacing + 1
+                spacing: Theme.btnRadius
 
-            DsLabel {
-                fontSize: Theme.h2
-                color: Theme.txtPrimaryColor
-                text: root.currentSettingsLabel
-                Layout.alignment: Qt.AlignVCenter
-            }
+                DsLabel {
+                    text: qsTr("Settings")
+                    fontSize: Theme.h2
+                    color: Theme.txtPrimaryColor
+                    bottomPadding: Theme.smSpacing
+                }
 
-            Item {
-                Layout.fillWidth: true
-                height: 1
+                Repeater {
+                    model: root.sections
+
+                    delegate: Rectangle {
+                        width: navCol.width
+                        height: Theme.btnHeight
+                        radius: Theme.btnRadius
+                        color: navMa.pressed ? withOpacity(Theme.baseAlt1Color, 0.55)
+                                             : (root.section === modelData.id || navMa.containsMouse)
+                                               ? Theme.baseAlt1Color
+                                               : "transparent"
+
+                        Row {
+                            anchors.fill: parent
+                            anchors.leftMargin: Theme.smSpacing
+                            anchors.rightMargin: Theme.smSpacing
+                            spacing: Theme.smSpacing
+
+                            DsIcon {
+                                iconType: modelData.icon
+                                iconSize: 18
+                                iconColor: root.section === modelData.id ? Theme.txtPrimaryColor
+                                                                         : Theme.txtHintColor
+                                anchors.verticalCenter: parent.verticalCenter
+                            }
+
+                            DsLabel {
+                                id: sectionLabel
+                                text: modelData.label
+                                fontSize: Theme.baseFontSize
+                                isBold: root.section === modelData.id
+                                color: root.section === modelData.id ? Theme.txtPrimaryColor
+                                                                     : Theme.txtHintColor
+                                anchors.verticalCenter: parent.verticalCenter
+                            }
+                        }
+
+                        MouseArea {
+                            id: navMa
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            onClicked: root.section = modelData.id
+                        }
+                    }
+                }
             }
         }
 
-        StackView {
-            id: settingsv
+        Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Layout.leftMargin: Theme.baseSpacing
-            Layout.rightMargin: Theme.baseSpacing
-            Layout.bottomMargin: Theme.baseSpacing
-            initialItem: generalSettings
+
+            Item {
+                id: columnHost
+                anchors.top: parent.top
+                anchors.bottom: parent.bottom
+                anchors.left: parent.left
+                anchors.leftMargin: Theme.baseSpacing
+                anchors.topMargin: Theme.baseSpacing
+                anchors.bottomMargin: Theme.baseSpacing
+                width: Math.max(0, Math.min(parent.width - Theme.baseSpacing * 2, Theme.wrapperWidth))
+
+                StackLayout {
+                    anchors.fill: parent
+                    currentIndex: root.indexFor(root.section)
+
+                    DsGeneralSettings {}
+                    DsBusinessSettings {}
+                    DsPaymentsSettings {}
+                    DsAccountSettings {}
+                }
+            }
         }
     }
 
-    Component {
-        id: generalSettings
-        DsGeneralSettings {}
+    function indexFor(id) {
+        var order = ["general", "business", "payments", "account"]
+        var idx = order.indexOf(id)
+        return idx < 0 ? 0 : idx
     }
 
-    function switchTo(title) {
-        if (settingsv.depth > 0)
-            settingsv.pop(null, StackView.Immediate)
-
-        // Push new stack item
-        switch(title) {
-        case qsTr("Business"): {
-            settingsv.push("qrc:/ui/views/settings/DsBusinessSettings.qml", StackView.Immediate)
-            return
-        }
-        case qsTr("Payments"): {
-            settingsv.push("qrc:/ui/views/settings/DsPaymentsSettings.qml", StackView.Immediate)
-            return
-        }
-        case qsTr("Account"): {
-            settingsv.push("qrc:/ui/views/settings/DsAccountSettings.qml", StackView.Immediate)
-            return
-        }
-
-        default:
-            settingsv.push(generalSettings, StackView.Immediate)
-        }
+    function normalizeSection(action) {
+        if (!action)
+            return ""
+        var key = String(action).toLowerCase()
+        if (key === "general" || key === qsTr("General").toLowerCase())
+            return "general"
+        if (key === "business" || key === qsTr("Business").toLowerCase())
+            return "business"
+        if (key === "payments" || key === qsTr("Payments").toLowerCase())
+            return "payments"
+        if (key === "account" || key === qsTr("Account").toLowerCase())
+            return "account"
+        return ""
     }
 
     Connections {
@@ -107,12 +160,9 @@ DsPage {
         if (!action || action.view !== "settings" || action.serial === consumedSerial)
             return false
         consumedSerial = action.serial
-        if (!action.action)
-            return true
-        if (currentSettingsLabel === action.action)
-            switchTo(action.action)
-        else
-            currentSettingsLabel = action.action
+        var next = normalizeSection(action.action)
+        if (next)
+            section = next
         return true
     }
 }

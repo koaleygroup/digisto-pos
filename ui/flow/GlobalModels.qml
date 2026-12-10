@@ -282,14 +282,18 @@ Item {
             pushSection(sections, "creditors", qsTr("Clients"), "creditors", clientItems)
         }
 
+        var helpItems = []
         if (manager) {
-            pushSection(sections, "settings", qsTr("Settings"), "settings", [
-                { id: qsTr("General"), label: qsTr("General") },
-                { id: qsTr("Business"), label: qsTr("Business") },
-                { id: qsTr("Payments"), label: qsTr("Payments") },
-                { id: qsTr("Account"), label: qsTr("Account") }
-            ])
+            helpItems.push({
+                id: "settings",
+                label: qsTr("Settings"),
+                kind: "page",
+                view: "settings"
+            })
         }
+        helpItems.push({ id: "help", label: qsTr("Help"), kind: "popup" })
+        helpItems.push({ id: "about", label: qsTr("About"), kind: "popup" })
+        pushSection(sections, "help", qsTr("Help"), manager ? "settings" : "", helpItems)
 
         sideMenuExtras.append({
             checkable: false,

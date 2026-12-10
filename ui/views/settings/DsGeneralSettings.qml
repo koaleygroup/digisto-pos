@@ -8,13 +8,10 @@ DsSettingsStackPage {
     id: root
     title: qsTr("General")
 
-    property string appVersion: "0.0.1"
-    property var appReleaseDate: new Date()
-
     DsSettingsCard {
         width: root.width
-        title: qsTr("Theme")
-        desc: qsTr("Tweak the app look and feel.")
+        title: qsTr("Appearance")
+        desc: qsTr("Theme, and how the window opens.")
 
         RowLayout {
             width: parent.width
@@ -108,22 +105,12 @@ DsSettingsStackPage {
         RowLayout {
             width: parent.width
 
-            Column {
-                spacing: Theme.btnRadius
+            DsLabel {
+                text: qsTr("Version %1").arg(Qt.application.version || "0.3.0")
+                fontSize: Theme.baseFontSize
+                color: Theme.txtPrimaryColor
                 Layout.fillWidth: true
                 Layout.alignment: Qt.AlignVCenter
-
-                DsLabel {
-                    text: qsTr("App Version") + `: ${root.appVersion}`
-                    fontSize: Theme.baseFontSize
-                    color: Theme.txtPrimaryColor
-                }
-
-                DsLabel {
-                    text: qsTr("Released") + `: ${root.appReleaseDate}`
-                    fontSize: Theme.xsFontSize
-                    color: Theme.txtHintColor
-                }
             }
 
             DsButton {
