@@ -286,6 +286,82 @@ DsDrawer {
                     }
                 }
 
+                Column {
+                    id: teardownsection
+                    visible: !!root.dataModel && !internal.toEdit && dsPermissionManager.isAdmin
+                    width: parent.width - 2*Theme.baseSpacing
+                    spacing: Theme.btnRadius
+                    anchors.horizontalCenter: parent.horizontalCenter
+
+                    DsLabel {
+                        width: parent.width
+                        color: Theme.txtPrimaryColor
+                        fontSize: Theme.h3
+                        text: qsTr("Write off stock")
+                        topPadding: Theme.xsSpacing
+                    }
+
+                    DsLabel {
+                        width: parent.width
+                        text: qsTr("Record spillage, expiry, or other loss. This lowers quantity on hand and keeps a movement trail.")
+                        fontSize: Theme.smFontSize
+                        color: Theme.txtHintColor
+                        wrapMode: Text.WordWrap
+                    }
+
+                    DsInputWithLabel {
+                        id: teardownqtyinput
+                        label: qsTr("Quantity to write off")
+                        input.placeholderText: qsTr("i.e. 2")
+                        validator: IntValidator { bottom: 1 }
+                        width: parent.width
+                    }
+
+                    Column {
+                        width: parent.width
+                        spacing: Theme.btnRadius
+
+                        DsLabel {
+                            text: qsTr("Reason")
+                            color: Theme.txtPrimaryColor
+                            fontSize: Theme.smFontSize
+                        }
+
+                        DsComboBox {
+                            id: teardownreasoncb
+                            width: parent.width
+                            height: Theme.inputHeight + Theme.xsSpacing
+                            radius: Theme.btnRadius
+                            bgColor: Theme.bodyColor
+                            textRole: "label"
+                            model: [
+                                { id: "spillage", label: qsTr("Spillage") },
+                                { id: "expiry", label: qsTr("Expiry") },
+                                { id: "other", label: qsTr("Other") }
+                            ]
+                        }
+                    }
+
+                    DsInputWithLabel {
+                        id: teardownnoteinput
+                        visible: teardownreasoncb.currentIndex === 2
+                        label: qsTr("Note (optional)")
+                        input.placeholderText: qsTr("Short detail for this write-off")
+                        width: parent.width
+                    }
+
+                    DsButton {
+                        busy: stockteardownrequest.running
+                        text: qsTr("Write off stock")
+                        iconType: IconType.packageBoxOff
+                        enabled: dsPermissionManager.isAdmin
+                        bgColor: Theme.baseColor
+                        borderWidth: 1
+                        borderColor: Theme.baseAlt3Color
+                        onClicked: writeOffStock()
+                    }
+                }
+
                 DsInputWithPreview {
                     id: thumbnailinput
 
@@ -400,6 +476,14 @@ DsDrawer {
         token: dsController.token
         baseUrl: dsController.baseUrl
         path: "/fn/stock-adjust"
+    }
+
+    Requests {
+        id: stockteardownrequest
+        method: "POST"
+        token: dsController.token
+        baseUrl: dsController.baseUrl
+        path: "/fn/stock-teardown"
     }
 
     Requests {
@@ -523,6 +607,53 @@ DsDrawer {
         if (res.status === 200) {
             dataModel.stock = res.data.stock
             toast.success(qsTr("Quantity on hand saved"))
+            root.productUpdated()
+        } else {
+            toast.error(qsTr("We encountered an error") + `: ${Utils.error(res)}`)
+        }
+    }
+
+    function writeOffStock() {
+        if (!dsPermissionManager.isAdmin) {
+            showPermissionDeniedWarning(toast)
+            return
+        }
+        if (!dataModel || !dataModel.id) {
+            toast.error(qsTr("Unique product id seems to be missing, something is not right here!"))
+            return
+        }
+
+        var qty = Number(teardownqtyinput.input.text.trim())
+        if (isNaN(qty) || qty <= 0) {
+            toast.warning(qsTr("Enter how much stock to write off."))
+            return
+        }
+
+        var onHand = Number(dataModel.stock || 0)
+        if (qty > onHand) {
+            toast.warning(qsTr("Write-off quantity cannot be more than quantity on hand."))
+            return
+        }
+
+        var reasonRow = teardownreasoncb.model[teardownreasoncb.currentIndex]
+        var reason = reasonRow && reasonRow.id ? reasonRow.id : "other"
+        var note = teardownnoteinput.input.text.trim()
+
+        stockteardownrequest.clear()
+        stockteardownrequest.body = {
+            product_id: dataModel.id,
+            qty: qty,
+            reason: reason,
+            note: note
+        }
+        var res = stockteardownrequest.send()
+        if (res.status === 200) {
+            dataModel.stock = res.data.stock
+            stockinput.input.text = String(res.data.stock)
+            teardownqtyinput.input.text = ""
+            teardownnoteinput.input.text = ""
+            teardownreasoncb.currentIndex = 0
+            toast.success(qsTr("Stock write-off recorded"))
             root.productUpdated()
         } else {
             toast.error(qsTr("We encountered an error") + `: ${Utils.error(res)}`)
@@ -679,6 +810,9 @@ DsDrawer {
         bpinput.input.text=""
         spinput.input.text=""
         stockinput.input.text=""
+        teardownqtyinput.input.text=""
+        teardownnoteinput.input.text=""
+        teardownreasoncb.currentIndex = 0
         selectthumbnaildialog.file=""
         categoryinput.dataModel = []
         thumbnailinput.clear()
