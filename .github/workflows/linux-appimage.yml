@@ -12,7 +12,9 @@ permissions:
 jobs:
   appimage:
     name: x86_64 Release AppImage
-    runs-on: ubuntu-22.04
+    # libmantisbase.so needs glibc 2.38 and libstdc++ GLIBCXX_3.4.32.
+    # Ubuntu 22.04 is too old to link it. 24.04 provides both.
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout
         uses: actions/checkout@v4
