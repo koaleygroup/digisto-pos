@@ -11,11 +11,20 @@ DsSettingsStackPage {
     title: qsTr("Business")
 
     property bool dirty: false
+    property bool ready: false
     property string logoPreview: ""
+    property string vertical: "shop"
+
+    readonly property var verticalChoices: [
+        { id: "shop", title: qsTr("Shop"), detail: qsTr("Sell by barcode. Stock is counted.") },
+        { id: "restaurant", title: qsTr("Restaurant"), detail: qsTr("Sell from a menu. Stock is still counted.") },
+        { id: "service", title: qsTr("Service"), detail: qsTr("Sell time and services. Stock is not tracked.") }
+    ]
 
     Component.onCompleted: loadFromController()
 
     function loadFromController() {
+        ready = false
         const p = dsController.businessProfile || {}
         nameInput.text = p.name || ""
         mottoInput.text = p.motto || ""
@@ -26,16 +35,19 @@ DsSettingsStackPage {
         websiteInput.text = p.website || ""
         footerInput.text = p.receiptFooter || ""
         logoPreview = p.logoPath || ""
-        verticalInput.text = (globalModels.businessSettings && globalModels.businessSettings.vertical) || "shop"
+        var savedVertical = (globalModels.businessSettings && globalModels.businessSettings.vertical) || "shop"
+        vertical = (savedVertical === "restaurant" || savedVertical === "service") ? savedVertical : "shop"
         signupBox.checked = !!(globalModels.businessSettings && globalModels.businessSettings.allow_self_signup)
         promoBox.checked = !!(globalModels.businessSettings && globalModels.businessSettings.promotions_enabled)
         manualBox.checked = !!(globalModels.businessSettings && globalModels.businessSettings.allow_manual_discount)
         loyaltyBox.checked = !!(globalModels.businessSettings && globalModels.businessSettings.loyalty_enabled)
         dirty = false
+        ready = true
     }
 
     function markDirty() {
-        dirty = true
+        if (ready)
+            dirty = true
     }
 
     function saveProfile() {
@@ -54,7 +66,7 @@ DsSettingsStackPage {
         businessSaveRequest.clear()
         businessSaveRequest.body = {
             profile: profile,
-            vertical: (verticalInput.text || "shop").trim(),
+            vertical: root.vertical || "shop",
             allow_self_signup: signupBox.checked,
             promotions_enabled: promoBox.checked,
             allow_manual_discount: manualBox.checked,
@@ -149,37 +161,190 @@ DsSettingsStackPage {
     DsSettingsCard {
         width: root.width
         title: qsTr("How this business sells")
-        desc: qsTr("Shop scans barcodes. Restaurant sells by category. Service does not track stock. Recipes stay off.")
+        desc: qsTr("Pick the counter style, then choose which extras the till is allowed to use.")
 
-        DsSettingsRowTextInput {
-            id: verticalInput
-            label: qsTr("Type (shop, restaurant, service)")
-            placeholderText: qsTr("shop")
-            onTextChanged: root.markDirty()
+        Column {
+            width: parent.width
+            spacing: Theme.xsSpacing
+
+            Repeater {
+                model: root.verticalChoices
+
+                delegate: Rectangle {
+                    width: parent.width
+                    height: choiceCol.height + Theme.smSpacing
+                    radius: Theme.btnRadius
+                    color: root.vertical === modelData.id ? Theme.baseAlt1Color : "transparent"
+                    border.width: 1
+                    border.color: root.vertical === modelData.id ? Theme.baseAlt3Color : Theme.shadowColor
+
+                    Column {
+                        id: choiceCol
+                        width: parent.width - Theme.smSpacing * 2
+                        x: Theme.smSpacing
+                        y: Theme.smSpacing / 2
+                        spacing: Theme.btnRadius
+
+                        DsLabel {
+                            width: parent.width
+                            text: modelData.title
+                            fontSize: Theme.baseFontSize
+                            color: Theme.txtPrimaryColor
+                        }
+
+                        DsLabel {
+                            width: parent.width
+                            text: modelData.detail
+                            fontSize: Theme.smFontSize
+                            color: Theme.txtHintColor
+                            wrapMode: Text.WordWrap
+                        }
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: {
+                            if (root.vertical === modelData.id)
+                                return
+                            root.vertical = modelData.id
+                            root.markDirty()
+                        }
+                    }
+                }
+            }
         }
 
-        DsCheckBox {
-            id: signupBox
-            text: qsTr("Allow staff to sign themselves up as cashiers")
-            onCheckedChanged: root.markDirty()
-        }
+        Column {
+            width: parent.width
+            spacing: Theme.smSpacing
 
-        DsCheckBox {
-            id: promoBox
-            text: qsTr("Apply promotions at checkout")
-            onCheckedChanged: root.markDirty()
-        }
+            RowLayout {
+                width: parent.width
+                spacing: Theme.smSpacing
 
-        DsCheckBox {
-            id: manualBox
-            text: qsTr("Allow a manual discount with a manager PIN")
-            onCheckedChanged: root.markDirty()
-        }
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: Theme.btnRadius
 
-        DsCheckBox {
-            id: loyaltyBox
-            text: qsTr("Loyalty points")
-            onCheckedChanged: root.markDirty()
+                    DsLabel {
+                        text: qsTr("Staff can create their own cashier login")
+                        fontSize: Theme.baseFontSize
+                        color: Theme.txtPrimaryColor
+                        wrapMode: Text.WordWrap
+                        Layout.fillWidth: true
+                    }
+
+                    DsLabel {
+                        text: qsTr("Turn this off when only a manager should add people.")
+                        fontSize: Theme.smFontSize
+                        color: Theme.txtHintColor
+                        wrapMode: Text.WordWrap
+                        Layout.fillWidth: true
+                    }
+                }
+
+                DsSwitch {
+                    id: signupBox
+                    Layout.alignment: Qt.AlignVCenter
+                    onCheckedChanged: root.markDirty()
+                }
+            }
+
+            RowLayout {
+                width: parent.width
+                spacing: Theme.smSpacing
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: Theme.btnRadius
+
+                    DsLabel {
+                        text: qsTr("Apply promotions at checkout")
+                        fontSize: Theme.baseFontSize
+                        color: Theme.txtPrimaryColor
+                        wrapMode: Text.WordWrap
+                        Layout.fillWidth: true
+                    }
+
+                    DsLabel {
+                        text: qsTr("Discounts set up under Stock are taken off the sale.")
+                        fontSize: Theme.smFontSize
+                        color: Theme.txtHintColor
+                        wrapMode: Text.WordWrap
+                        Layout.fillWidth: true
+                    }
+                }
+
+                DsSwitch {
+                    id: promoBox
+                    Layout.alignment: Qt.AlignVCenter
+                    onCheckedChanged: root.markDirty()
+                }
+            }
+
+            RowLayout {
+                width: parent.width
+                spacing: Theme.smSpacing
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: Theme.btnRadius
+
+                    DsLabel {
+                        text: qsTr("Allow a manual discount")
+                        fontSize: Theme.baseFontSize
+                        color: Theme.txtPrimaryColor
+                        wrapMode: Text.WordWrap
+                        Layout.fillWidth: true
+                    }
+
+                    DsLabel {
+                        text: qsTr("The till asks for a manager PIN before it takes an extra amount off.")
+                        fontSize: Theme.smFontSize
+                        color: Theme.txtHintColor
+                        wrapMode: Text.WordWrap
+                        Layout.fillWidth: true
+                    }
+                }
+
+                DsSwitch {
+                    id: manualBox
+                    Layout.alignment: Qt.AlignVCenter
+                    onCheckedChanged: root.markDirty()
+                }
+            }
+
+            RowLayout {
+                width: parent.width
+                spacing: Theme.smSpacing
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: Theme.btnRadius
+
+                    DsLabel {
+                        text: qsTr("Loyalty points")
+                        fontSize: Theme.baseFontSize
+                        color: Theme.txtPrimaryColor
+                        wrapMode: Text.WordWrap
+                        Layout.fillWidth: true
+                    }
+
+                    DsLabel {
+                        text: qsTr("Customers can earn points on a sale when this is on.")
+                        fontSize: Theme.smFontSize
+                        color: Theme.txtHintColor
+                        wrapMode: Text.WordWrap
+                        Layout.fillWidth: true
+                    }
+                }
+
+                DsSwitch {
+                    id: loyaltyBox
+                    Layout.alignment: Qt.AlignVCenter
+                    onCheckedChanged: root.markDirty()
+                }
+            }
         }
     }
 

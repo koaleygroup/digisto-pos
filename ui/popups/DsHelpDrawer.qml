@@ -33,7 +33,7 @@ DsDrawer {
         },
         {
             title: qsTr("Settings"),
-            body: qsTr("Appearance, the business name printed on receipts, which payments the till accepts, and your password. Open Settings from this Help menu.")
+            body: qsTr("Appearance, the business on receipts, payments, printers and other devices, outgoing mail, and your password. Open Settings from this Help menu.")
         }
     ]
 

@@ -2,6 +2,7 @@
 #include "stockworkbook.h"
 #include <QIcon>
 #include <QJsonArray>
+#include <QJsonObject>
 #include <QStandardPaths>
 #include <QUrl>
 #include <QDebug>
@@ -405,6 +406,49 @@ void DsController::setAllowedPaymentModeIds(const QStringList &ids)
         m_organization.insert(QStringLiteral("settings"), settings);
         emit organizationChanged();
     }
+}
+
+QVariantMap DsController::deviceSettings() const
+{
+    QVariantMap defaults;
+    defaults.insert(QStringLiteral("printerEnabled"), true);
+    defaults.insert(QStringLiteral("printerName"), QString());
+    defaults.insert(QStringLiteral("scannerEnabled"), true);
+    defaults.insert(QStringLiteral("scannerSuffix"), QStringLiteral("enter"));
+    defaults.insert(QStringLiteral("pdqEnabled"), false);
+    defaults.insert(QStringLiteral("pdqMode"), QStringLiteral("manual"));
+    defaults.insert(QStringLiteral("pdqHost"), QString());
+    defaults.insert(QStringLiteral("pdqPort"), QStringLiteral("8080"));
+
+    const QVariant raw = const_cast<DsController *>(this)->getValue(
+        QStringLiteral("devices"), QStringLiteral("string"));
+    if (raw.isNull()) {
+        return defaults;
+    }
+
+    const QJsonDocument doc = QJsonDocument::fromJson(raw.toString().toUtf8());
+    if (!doc.isObject()) {
+        return defaults;
+    }
+
+    QVariantMap stored = doc.object().toVariantMap();
+    for (auto it = defaults.cbegin(); it != defaults.cend(); ++it) {
+        if (!stored.contains(it.key())) {
+            stored.insert(it.key(), it.value());
+        }
+    }
+    return stored;
+}
+
+void DsController::setDeviceSettings(const QVariantMap &devices)
+{
+    const QVariantMap current = deviceSettings();
+    QVariantMap next = current;
+    for (auto it = devices.cbegin(); it != devices.cend(); ++it) {
+        next.insert(it.key(), it.value());
+    }
+    const QByteArray json = QJsonDocument(QJsonObject::fromVariantMap(next)).toJson(QJsonDocument::Compact);
+    setValue(QStringLiteral("devices"), QStringLiteral("string"), QString::fromUtf8(json));
 }
 
 QString DsController::baseUrl() const

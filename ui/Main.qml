@@ -181,7 +181,11 @@ Window {
     // onCompleted signal handler
     // ------------------------------------------------------------------------------ //
 
-    Component.onCompleted: {
-        // For quick tests ...
+    Component.onCompleted: applyDevices()
+
+    function applyDevices() {
+        var devices = dsController.deviceSettings()
+        receiptPrinter.receiptsEnabled = devices.printerEnabled !== false
+        receiptPrinter.printerName = devices.printerName || ""
     }
 }

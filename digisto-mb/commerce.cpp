@@ -13,6 +13,7 @@
 
 #include <mantisbase/mantisbase.h>
 #include <mantisbase/core/database.h>
+#include <mantisbase/core/email.h>
 #include <mantisbase/core/http.h>
 #include <mantisbase/core/middlewares.h>
 #include <mantisbase/utils/utils.h>
@@ -67,6 +68,36 @@ bool flag(const ::mb::json& row, const char* key, bool fallback)
         return ::mb::json::object();
     }
     return rows.front();
+}
+
+::mb::json mailStatus(const ::mb::MantisBase& app)
+{
+    ::mb::json smtp = app.settings().getScriptingValue("smtp");
+    if (!smtp.is_object()) {
+        smtp = ::mb::json::object();
+    }
+    if (!smtp.contains("host") || !smtp["host"].is_string()) {
+        smtp["host"] = "";
+    }
+    if (!smtp.contains("port") || !smtp["port"].is_number()) {
+        smtp["port"] = 587;
+    }
+    if (!smtp.contains("user") || !smtp["user"].is_string()) {
+        smtp["user"] = "";
+    }
+    if (!smtp.contains("password") || !smtp["password"].is_string()) {
+        smtp["password"] = "";
+    }
+    if (!smtp.contains("from") || !smtp["from"].is_string()) {
+        smtp["from"] = "";
+    }
+    if (!smtp.contains("tls") || !smtp["tls"].is_boolean()) {
+        smtp["tls"] = true;
+    }
+    return {
+        {"configured", app.mailer().isConfigured()},
+        {"smtp", smtp}
+    };
 }
 
 bool archived(const ::mb::json& row)
@@ -703,6 +734,83 @@ void registerCommerceRoutes(::mb::MantisBase& app)
                 {"reset_password_on_login", false}
             });
             res.sendJSON(200, publicUser(updated));
+        } catch (const std::exception& e) {
+            res.sendJSON(400, {{"message", e.what()}});
+        }
+    }, {::mb::requireEntityAuth("tellers")});
+
+    // Signed-in till reset. No current password and no email, for counters without SMTP.
+    router.Post("/fn/set-own-password", [](::mb::MbRequest& req, ::mb::MbResponse& res) {
+        if (!allowRoles(req, res, kAnyStaff)) {
+            return;
+        }
+        try {
+            const auto auth = req.get<::mb::json>("auth", ::mb::json::object());
+            const auto body = req.jsonBody();
+            const auto password = jsonString(body, "password");
+            const auto confirm = jsonString(body, "passwordConfirm");
+            if (password.size() < 8 || password != confirm) {
+                res.sendJSON(400, {{"message", "Enter the same new password twice, at least 8 characters"}});
+                return;
+            }
+            auto updated = req.mbApp().entity("tellers").update(authUserId(auth), {
+                {"password", password},
+                {"reset_password_on_login", false}
+            });
+            res.sendJSON(200, publicUser(updated));
+        } catch (const std::exception& e) {
+            res.sendJSON(400, {{"message", e.what()}});
+        }
+    }, {::mb::requireEntityAuth("tellers")});
+
+    router.Get("/fn/mail", [](::mb::MbRequest& req, ::mb::MbResponse& res) {
+        if (!allowRoles(req, res, kManageRoles)) {
+            return;
+        }
+        try {
+            res.sendJSON(200, mailStatus(req.mbApp()));
+        } catch (const std::exception& e) {
+            res.sendJSON(400, {{"message", e.what()}});
+        }
+    }, {::mb::requireEntityAuth("tellers")});
+
+    router.Post("/fn/mail", [](::mb::MbRequest& req, ::mb::MbResponse& res) {
+        if (!allowRoles(req, res, kManageRoles)) {
+            return;
+        }
+        try {
+            const auto body = req.jsonBody();
+            int port = static_cast<int>(jsonNumber(body, "port", 587));
+            if (port < 1 || port > 65535) {
+                port = 587;
+            }
+            const ::mb::json smtp = {
+                {"host", jsonString(body, "host")},
+                {"port", port},
+                {"user", jsonString(body, "user")},
+                {"password", jsonString(body, "password")},
+                {"from", jsonString(body, "from")},
+                {"tls", flag(body, "tls", true)}
+            };
+            req.mbApp().settings().setScriptingValue("smtp", smtp);
+            res.sendJSON(200, mailStatus(req.mbApp()));
+        } catch (const std::exception& e) {
+            res.sendJSON(400, {{"message", e.what()}});
+        }
+    }, {::mb::requireEntityAuth("tellers")});
+
+    router.Post("/fn/mail-test", [](::mb::MbRequest& req, ::mb::MbResponse& res) {
+        if (!allowRoles(req, res, kManageRoles)) {
+            return;
+        }
+        try {
+            const auto to = jsonString(req.jsonBody(), "to");
+            if (to.find('@') == std::string::npos) {
+                res.sendJSON(400, {{"message", "Enter an email address to send the test to"}});
+                return;
+            }
+            req.mbApp().mailer().sendTest(to);
+            res.sendJSON(200, {{"sent", true}});
         } catch (const std::exception& e) {
             res.sendJSON(400, {{"message", e.what()}});
         }

@@ -14,42 +14,24 @@ DsSettingsStackPage {
         title: qsTr("Signed in")
         desc: qsTr("This till is using the account below.")
 
-        RowLayout {
+        Column {
             width: parent.width
-            spacing: Theme.smSpacing
+            spacing: Theme.btnRadius
 
-            Rectangle {
-                radius: height / 2
-                color: Theme.bodyColor
-                Layout.preferredWidth: 64
-                Layout.preferredHeight: 64
-
-                DsImage {
-                    source: "qrc:/assets/imgs/no-profile.jpg"
-                    radius: height / 2
-                    anchors.fill: parent
-                }
+            DsLabel {
+                width: parent.width
+                text: displayName()
+                fontSize: Theme.h2
+                color: Theme.txtPrimaryColor
+                elide: Text.ElideRight
             }
 
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: Theme.btnRadius
-
-                DsLabel {
-                    text: displayName()
-                    fontSize: Theme.h2
-                    color: Theme.txtPrimaryColor
-                    elide: Text.ElideRight
-                    Layout.fillWidth: true
-                }
-
-                DsLabel {
-                    text: roleLabel()
-                    fontSize: Theme.smFontSize
-                    color: Theme.txtHintColor
-                    elide: Text.ElideRight
-                    Layout.fillWidth: true
-                }
+            DsLabel {
+                width: parent.width
+                text: roleLabel()
+                fontSize: Theme.smFontSize
+                color: Theme.txtHintColor
+                elide: Text.ElideRight
             }
         }
 
@@ -108,7 +90,7 @@ DsSettingsStackPage {
         id: passwordCard
         width: root.width
         title: qsTr("Password")
-        desc: qsTr("Change the password you sign in with. If you can't remember it, a temporary one can be emailed to you.")
+        desc: qsTr("Change the password you sign in with. You need the current one.")
 
         readonly property bool canUpdate: oldpasswordInput.text.trim() !== ""
                                           || newpasswordInput.text.trim() !== ""
@@ -160,12 +142,59 @@ DsSettingsStackPage {
             }
         }
 
+    }
+
+    DsSettingsCard {
+        id: recoveryCard
+        width: root.width
+        title: qsTr("Reset without the current password")
+        desc: qsTr("Use this on a till that has no mail server. You are already signed in, so the new password is saved here. Email still needs Mail settings.")
+
+        readonly property bool canSetLocal: localNewInput.text.trim() !== ""
+                                            || localConfirmInput.text.trim() !== ""
+
+        actions: [
+            DsButton {
+                visible: recoveryCard.canSetLocal
+                text: qsTr("Set password")
+                busy: localPasswordRequest.running
+                bgColor: Theme.successColor
+                textColor: Theme.baseColor
+                onClicked: setLocalPassword()
+            }
+        ]
+
+        Column {
+            width: Math.min(parent.width, Theme.smWrapperWidth)
+            spacing: Theme.xsSpacing
+
+            DsInputWithLabel {
+                id: localNewInput
+                width: parent.width
+                mandatory: true
+                isPasswordInput: true
+                color: Theme.bodyColor
+                label: qsTr("New password")
+                input.placeholderText: qsTr("At least 8 characters")
+            }
+
+            DsInputWithLabel {
+                id: localConfirmInput
+                width: parent.width
+                mandatory: true
+                isPasswordInput: true
+                color: Theme.bodyColor
+                label: qsTr("Confirm new password")
+                input.placeholderText: qsTr("Repeat the new password")
+            }
+        }
+
         RowLayout {
             width: parent.width
             spacing: Theme.smSpacing
 
             DsLabel {
-                text: qsTr("Forgot it? A temporary password is sent to your email.")
+                text: qsTr("Or email a temporary password. This works only after Mail is configured.")
                 fontSize: Theme.smFontSize
                 color: Theme.txtHintColor
                 wrapMode: Text.WordWrap
@@ -180,6 +209,14 @@ DsSettingsStackPage {
                 onClicked: resetPassword()
             }
         }
+    }
+
+    Requests {
+        id: localPasswordRequest
+        baseUrl: dsController.baseUrl
+        token: dsController.token
+        method: "POST"
+        path: "/fn/set-own-password"
     }
 
     Requests {
@@ -315,6 +352,40 @@ DsSettingsStackPage {
             var detail = (res.data && res.data.message) ? res.data.message
                     : (res.error ? res.error
                                  : qsTr("We couldn't complete this request, please try again later."))
+            toast.error(detail)
+        }
+    }
+
+    function setLocalPassword() {
+        var password = localNewInput.text.trim()
+        var confirm = localConfirmInput.text.trim()
+        localNewInput.hasError = false
+        localConfirmInput.hasError = false
+
+        if (password.length < 8) {
+            localNewInput.hasError = true
+            localNewInput.errorString = qsTr("New password needs at least 8 characters.")
+            return
+        }
+        if (password !== confirm) {
+            localConfirmInput.hasError = true
+            localConfirmInput.errorString = qsTr("New passwords do not match.")
+            return
+        }
+
+        localPasswordRequest.clear()
+        localPasswordRequest.body = {
+            password: password,
+            passwordConfirm: confirm
+        }
+        var res = localPasswordRequest.send()
+        if (res.status === 200) {
+            localNewInput.text = ""
+            localConfirmInput.text = ""
+            toast.success(qsTr("Password updated on this till."))
+        } else {
+            var detail = (res.data && res.data.message) ? res.data.message
+                    : qsTr("Could not set the password.")
             toast.error(detail)
         }
     }

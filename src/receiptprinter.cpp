@@ -41,20 +41,68 @@ bool ReceiptPrinter::hasDefaultPrinter() const
     return !info.isNull() && !info.printerName().trimmed().isEmpty();
 }
 
-bool ReceiptPrinter::printSaleReceipt(const QVariantMap &sale,
-                                      const QVariantList &products,
-                                      const QVariantMap &payments,
-                                      const QVariantMap &business)
+QStringList ReceiptPrinter::printerNames() const
 {
-    const QString html = saleHtml(sale, products, payments, business);
-    m_lastHtml = html;
-    if (!hasDefaultPrinter()) {
-        qDebug() << "Receipt print skipped: no default printer attached";
+    return QPrinterInfo::availablePrinterNames();
+}
+
+QString ReceiptPrinter::systemDefaultPrinter() const
+{
+    return QPrinterInfo::defaultPrinter().printerName();
+}
+
+bool ReceiptPrinter::receiptsEnabled() const
+{
+    return m_receiptsEnabled;
+}
+
+void ReceiptPrinter::setReceiptsEnabled(bool enabled)
+{
+    if (m_receiptsEnabled == enabled) {
+        return;
+    }
+    m_receiptsEnabled = enabled;
+    emit receiptsEnabledChanged();
+}
+
+QString ReceiptPrinter::printerName() const
+{
+    return m_printerName;
+}
+
+void ReceiptPrinter::setPrinterName(const QString &name)
+{
+    const QString trimmed = name.trimmed();
+    if (m_printerName == trimmed) {
+        return;
+    }
+    m_printerName = trimmed;
+    emit printerNameChanged();
+}
+
+QPrinterInfo ReceiptPrinter::selectedPrinter() const
+{
+    if (!m_printerName.isEmpty()) {
+        return QPrinterInfo::printerInfo(m_printerName);
+    }
+    return QPrinterInfo::defaultPrinter();
+}
+
+bool ReceiptPrinter::submit(const QString &html)
+{
+    if (!m_receiptsEnabled) {
+        qDebug() << "Receipt print skipped: printing is turned off";
+        return false;
+    }
+
+    const QPrinterInfo info = selectedPrinter();
+    if (info.isNull() || info.printerName().trimmed().isEmpty()) {
+        qDebug() << "Receipt print skipped: no printer attached";
         return false;
     }
 
     try {
-        QPrinter printer(QPrinterInfo::defaultPrinter());
+        QPrinter printer(info);
         printer.setFullPage(false);
         QTextDocument doc;
         doc.setHtml(html);
@@ -68,6 +116,16 @@ bool ReceiptPrinter::printSaleReceipt(const QVariantMap &sale,
         qWarning() << "Receipt print failed with unknown error";
         return false;
     }
+}
+
+bool ReceiptPrinter::printSaleReceipt(const QVariantMap &sale,
+                                      const QVariantList &products,
+                                      const QVariantMap &payments,
+                                      const QVariantMap &business)
+{
+    const QString html = saleHtml(sale, products, payments, business);
+    m_lastHtml = html;
+    return submit(html);
 }
 
 QString ReceiptPrinter::saveSalePdf(const QVariantMap &sale,
@@ -106,14 +164,10 @@ QString ReceiptPrinter::savePriceListPdf(const QVariantList &products, const QVa
 
 bool ReceiptPrinter::reprintLast()
 {
-    if (m_lastHtml.isEmpty() || !hasDefaultPrinter()) {
+    if (m_lastHtml.isEmpty()) {
         return false;
     }
-    QPrinter printer(QPrinterInfo::defaultPrinter());
-    QTextDocument doc;
-    doc.setHtml(m_lastHtml);
-    doc.print(&printer);
-    return true;
+    return submit(m_lastHtml);
 }
 
 QString ReceiptPrinter::writePdf(const QString &html, const QString &fileName) const

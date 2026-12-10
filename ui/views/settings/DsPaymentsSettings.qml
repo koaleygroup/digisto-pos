@@ -88,19 +88,4 @@ DsSettingsStackPage {
         }
     }
 
-    DsSettingsCard {
-        width: root.width
-        title: qsTr("Receipt Printing")
-        desc: qsTr("Receipts are sent to the system default printer after a successful checkout. If no printer is attached, printing is skipped automatically.")
-
-        DsLabel {
-            width: parent.width
-            wrapMode: Text.WordWrap
-            text: receiptPrinter.hasDefaultPrinter()
-                  ? qsTr("Default printer detected. Receipts will print automatically.")
-                  : qsTr("No default printer detected. Receipts will not be printed until a printer is configured.")
-            fontSize: Theme.baseFontSize
-            color: Theme.txtHintColor
-        }
-    }
 }

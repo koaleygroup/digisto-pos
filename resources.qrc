@@ -100,6 +100,8 @@
         <file>ui/views/settings/DsBusinessSettings.qml</file>
         <file>ui/views/settings/DsPaymentsSettings.qml</file>
         <file>ui/views/settings/DsAccountSettings.qml</file>
+        <file>ui/views/settings/DsDevicesSettings.qml</file>
+        <file>ui/views/settings/DsMailSettings.qml</file>
         <file>ui/controls/DsSwitch.qml</file>
         <file>ui/views/NotificationPage.qml</file>
         <file>ui/controls/DsInputMobileNumber.qml</file>

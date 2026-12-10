@@ -86,6 +86,10 @@ public:
     Q_INVOKABLE QStringList allowedPaymentModeIds() const;
     Q_INVOKABLE void setAllowedPaymentModeIds(const QStringList &ids);
 
+    // Local till hardware: printer, barcode scanner, and card terminal.
+    Q_INVOKABLE QVariantMap deviceSettings() const;
+    Q_INVOKABLE void setDeviceSettings(const QVariantMap &devices);
+
     // Copy a picked logo into app data and return the local file path (empty on failure).
     Q_INVOKABLE QString importBusinessLogo(const QString &sourcePath);
 

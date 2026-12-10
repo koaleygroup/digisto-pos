@@ -17,6 +17,8 @@ DsPage {
         { id: "general", label: qsTr("General"), icon: IconType.adjustments },
         { id: "business", label: qsTr("Business"), icon: IconType.buildingStore },
         { id: "payments", label: qsTr("Payments"), icon: IconType.creditCard },
+        { id: "devices", label: qsTr("Devices"), icon: IconType.printer },
+        { id: "mail", label: qsTr("Mail"), icon: IconType.mail },
         { id: "account", label: qsTr("Account"), icon: IconType.user }
     ]
 
@@ -121,6 +123,8 @@ DsPage {
                     DsGeneralSettings {}
                     DsBusinessSettings {}
                     DsPaymentsSettings {}
+                    DsDevicesSettings {}
+                    DsMailSettings {}
                     DsAccountSettings {}
                 }
             }
@@ -128,7 +132,7 @@ DsPage {
     }
 
     function indexFor(id) {
-        var order = ["general", "business", "payments", "account"]
+        var order = ["general", "business", "payments", "devices", "mail", "account"]
         var idx = order.indexOf(id)
         return idx < 0 ? 0 : idx
     }
@@ -143,6 +147,10 @@ DsPage {
             return "business"
         if (key === "payments" || key === qsTr("Payments").toLowerCase())
             return "payments"
+        if (key === "devices" || key === qsTr("Devices").toLowerCase())
+            return "devices"
+        if (key === "mail" || key === qsTr("Mail").toLowerCase())
+            return "mail"
         if (key === "account" || key === qsTr("Account").toLowerCase())
             return "account"
         return ""
