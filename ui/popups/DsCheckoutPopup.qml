@@ -18,6 +18,7 @@ Popup {
 
     property bool submitCheckoutEnabled: false
     property bool creditPaymentSelected: false
+    property bool creditSignOff: false
 
     // Passed in Data
     property real totals: 1000
@@ -142,6 +143,27 @@ Popup {
                         isPasswordInput: true
                     }
                 }
+
+                Row {
+                    visible: root.creditSignOff
+                    spacing: Theme.xsSpacing
+                    width: parent.width
+
+                    DsInputWithLabel {
+                        id: creditPinInput
+                        width: parent.width * 0.3
+                        label: qsTr("Manager PIN")
+                        isPasswordInput: true
+                    }
+
+                    DsLabel {
+                        width: parent.width * 0.65
+                        text: qsTr("Credit is above the limit. A manager must sign off.")
+                        fontSize: Theme.smFontSize
+                        color: Theme.txtHintColor
+                        wrapMode: Text.WordWrap
+                    }
+                }
             }
 
             RowLayout {
@@ -204,6 +226,7 @@ Popup {
                                             requireRef: !!model.requireRef,
                                             refHint: model.refHint || "",
                                             reference: "",
+                                            creditCap: Number(model.creditCap) || 0,
                                             data: {}
                                         };
 
@@ -482,14 +505,19 @@ Popup {
         function onRecomputePaydVsTotals() {
             var payedSum = 0;
             var hasCredit = false;
+            var signOff = false;
 
             for(var j=0; j<root.selectedPaymentMethodsModel.count; j++) {
                 var paymentMethod = root.selectedPaymentMethodsModel.get(j)
                 payedSum += paymentMethod.amount
-                if (paymentMethod.kind === "credit" || paymentMethod.uid === "credit")
+                if (paymentMethod.kind === "credit" || paymentMethod.uid === "credit") {
                     hasCredit = true
+                    if (Number(paymentMethod.creditCap) > 0 && paymentMethod.amount > Number(paymentMethod.creditCap))
+                        signOff = true
+                }
             }
 
+            root.creditSignOff = signOff
             root.creditPaymentSelected = hasCredit
             if (!hasCredit)
                 creditorSelector.dataModel.clear()
@@ -576,6 +604,8 @@ Popup {
                         : (paymentObject.data || {})
                 if(paymentObject.reference)
                     paymentData = Object.assign({}, paymentData, { reference: String(paymentObject.reference).trim() })
+                if(isCreditPay && Number(paymentObject.creditCap) > 0)
+                    paymentData = Object.assign({}, paymentData, { credit_cap: Number(paymentObject.creditCap) })
                 payments[paymentObject.uid] = {
                     label: paymentObject.label,
                     uid: paymentObject.uid,
@@ -626,6 +656,15 @@ Popup {
         if (ticketOff > 0) {
             body.ticket_discount = { kind: "percent", value: ticketOff, reason: "Manual" }
             body.manager_pin = managerPinInput.input.text
+        }
+        if (root.creditSignOff) {
+            var signOffPin = creditPinInput.text.trim()
+            if (signOffPin === "") {
+                showMessage(qsTr("Manager sign-off"),
+                            qsTr("Credit is above the limit. A manager must enter their PIN."))
+                return
+            }
+            body.manager_pin = signOffPin
         }
         var points = Number(pointsInput.input.text || 0)
         var redeemValue = (globalModels.businessSettings && globalModels.businessSettings.loyalty_redeem_value) || 1
@@ -765,7 +804,9 @@ Popup {
                 uid: methods[i].uid,
                 kind: methods[i].kind || "",
                 requireRef: !!methods[i].requireRef,
-                refHint: methods[i].refHint || ""
+                refHint: methods[i].refHint || "",
+                creditCap: (methods[i].kind === "credit" && methods[i].config && methods[i].config.capEnabled)
+                           ? Number(methods[i].config.capAmount) || 0 : 0
             })
         }
     }

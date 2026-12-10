@@ -4,15 +4,16 @@ import app.digisto.modules
 
 Rectangle {
     id: root
-    implicitHeight: Theme.inputHeight
+    implicitHeight: compact ? 22 : Theme.inputHeight
     width: height * 2
     radius: height/2
     color: Theme.baseColor
     opacity: enabled ? 1 : 0.7
-    border.width: Theme.btnRadius/2
+    border.width: compact ? 1 : Theme.btnRadius/2
     border.color: Theme.shadowColor
 
     property bool checked: false
+    property bool compact: false
     property alias bgColor: root.color
     property string activeColor: Theme.successColor
     property string inactiveColor: Theme.successAltColor
@@ -22,9 +23,11 @@ Rectangle {
         id: indicator
         width: height
         radius: height/2
-        height: root.height - Theme.btnRadius
+        height: root.height - (root.compact ? 4 : Theme.btnRadius)
         anchors.verticalCenter: parent.verticalCenter
-        x: root.checked ? root.width - width - Theme.btnRadius/2 : Theme.btnRadius/2
+        x: root.checked
+           ? root.width - width - (root.compact ? 2 : Theme.btnRadius/2)
+           : (root.compact ? 2 : Theme.btnRadius/2)
         color: root.checked ? root.activeColor : root.inactiveColor
 
         Behavior on color { ColorAnimation {} }

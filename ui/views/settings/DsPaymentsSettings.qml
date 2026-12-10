@@ -42,6 +42,8 @@ DsSettingsStackPage {
                 return qsTr("Teller enters the transaction code")
             return qsTr("Recorded on the till")
         }
+        if (method.kind === "credit" && cfg.capEnabled && Number(cfg.capAmount) > 0)
+            return qsTr("Manager sign-off above %1").arg(cfg.capAmount)
         if (method.kind === "cheque")
             return cfg.requireReference === false ? qsTr("A cheque against the sale") : qsTr("Teller enters the cheque number")
         if (method.kind === "voucher")

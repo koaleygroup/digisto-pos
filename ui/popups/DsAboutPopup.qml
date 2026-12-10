@@ -5,11 +5,38 @@ import "../controls"
 
 DsPopup {
     id: root
-    width: 360
+    width: 380
     padding: Theme.baseSpacing
     modal: true
     focus: true
     height: aboutCol.implicitHeight + padding * 2
+
+    component AboutLink : Item {
+        id: link
+        property string label: ""
+        property string linkUrl: ""
+        width: parent ? parent.width : 0
+        height: linkText.implicitHeight + Theme.btnRadius
+
+        DsLabel {
+            id: linkText
+            width: parent.width
+            text: link.label
+            fontSize: Theme.smFontSize
+            color: linkMa.containsMouse ? Theme.primaryColor : Theme.infoColor
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.WordWrap
+            anchors.verticalCenter: parent.verticalCenter
+        }
+
+        MouseArea {
+            id: linkMa
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: Qt.openUrlExternally(link.linkUrl)
+        }
+    }
 
     contentItem: Item {
         Column {
@@ -57,10 +84,30 @@ DsPopup {
 
             DsLabel {
                 width: parent.width
-                text: qsTr("Codeart Studios")
+                text: qsTr("A product of Koaley Group")
                 fontSize: Theme.smFontSize
                 color: Theme.txtHintColor
                 horizontalAlignment: Text.AlignHCenter
+            }
+
+            AboutLink {
+                label: qsTr("digisto.koaleygroup.dev")
+                linkUrl: "https://digisto.koaleygroup.dev"
+            }
+
+            AboutLink {
+                label: qsTr("Star the git repo")
+                linkUrl: "https://github.com/codeartstudios/digisto-app"
+            }
+
+            AboutLink {
+                label: qsTr("Report an issue")
+                linkUrl: "https://github.com/codeartstudios/digisto-app/issues/new"
+            }
+
+            AboutLink {
+                label: qsTr("Enjoying Digisto? Support the mission")
+                linkUrl: "https://koaleygroup.dev"
             }
 
             DsButton {

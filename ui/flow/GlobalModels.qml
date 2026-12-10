@@ -103,13 +103,6 @@ Item {
                 refHint: paymentReferenceHint(method)
             })
         }
-        if (out.length === 0) {
-            var cash = paymentKindById("cash")
-            out.push({
-                uid: "cash", kind: "cash", label: cash.label, image: cash.image,
-                icon: cash.icon, config: {}, requireRef: false, refHint: ""
-            })
-        }
         return out
     }
 

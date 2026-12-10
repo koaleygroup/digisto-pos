@@ -10,7 +10,6 @@ DsDrawer {
     width: 440
     title: qsTr("Payment")
     crumb: creating ? qsTr("New") : (nameInput.text || qsTr("Method"))
-    subtitle: kindMeta ? kindMeta.blurb : ""
 
     property bool creating: false
     property string methodId: ""
@@ -61,7 +60,7 @@ DsDrawer {
         methodId = method.id
         kind = method.kind || "other"
         nameInput.text = method.name || ""
-        enabledSwitch.checked = method.kind === "cash" ? true : !!method.enabled
+        enabledSwitch.checked = method.enabled !== false
         applyConfig(method.config || {})
         reloadPdqs(method.config ? method.config.pdqId : "")
         selectKind(kind)
@@ -75,6 +74,8 @@ DsDrawer {
             return { syncOnline: false, apiEndpoint: "", allowOffline: true, requireTxnCode: true }
         if (forKind === "online")
             return { syncOnline: true, apiEndpoint: "", allowOffline: false, requireTxnCode: true }
+        if (forKind === "credit")
+            return { capEnabled: false, capAmount: 0 }
         if (forKind === "cheque" || forKind === "voucher")
             return { requireReference: true }
         if (forKind === "other")
@@ -94,6 +95,8 @@ DsDrawer {
         referenceSwitch.checked = cfg.requireReference !== false
         if (kind === "other")
             referenceSwitch.checked = !!cfg.requireReference
+        capSwitch.checked = !!cfg.capEnabled
+        capInput.text = cfg.capAmount ? String(cfg.capAmount) : ""
     }
 
     function reloadPdqs(selectedId) {
@@ -178,6 +181,13 @@ DsDrawer {
                 toast.error(qsTr("Enter the address the till should call to check this payment."))
                 return
             }
+        } else if (kind === "credit") {
+            config.capEnabled = capSwitch.checked
+            config.capAmount = parseFloat(capInput.text) || 0
+            if (config.capEnabled && config.capAmount <= 0) {
+                toast.error(qsTr("Enter the credit amount that needs a manager to sign off."))
+                return
+            }
         } else if (kind === "cheque" || kind === "voucher" || kind === "other") {
             config.requireReference = referenceSwitch.checked
         }
@@ -186,7 +196,7 @@ DsDrawer {
             id: cashKind ? "cash" : methodId,
             kind: kind,
             name: methodName,
-            enabled: cashKind ? true : enabledSwitch.checked,
+            enabled: enabledSwitch.checked,
             config: config
         })
     }
@@ -202,34 +212,34 @@ DsDrawer {
             id: form
             width: parent.width - Theme.baseSpacing * 2
             x: Theme.baseSpacing
-            y: Theme.smSpacing
+            y: Theme.baseSpacing
             spacing: Theme.smSpacing
+
+            DsLabel {
+                width: parent.width
+                text: root.kindMeta ? root.kindMeta.blurb : ""
+                fontSize: Theme.smFontSize
+                color: Theme.txtHintColor
+                wrapMode: Text.WordWrap
+            }
 
             RowLayout {
                 width: parent.width
                 spacing: Theme.smSpacing
-                visible: !root.cashKind
 
                 DsLabel {
                     text: qsTr("Tellers can use this")
                     fontSize: Theme.baseFontSize
                     color: Theme.txtPrimaryColor
+                    wrapMode: Text.WordWrap
                     Layout.fillWidth: true
                 }
 
                 DsSwitch {
                     id: enabledSwitch
+                    compact: true
                     Layout.alignment: Qt.AlignVCenter
                 }
-            }
-
-            DsLabel {
-                width: parent.width
-                visible: root.cashKind
-                text: qsTr("Cash is always available.")
-                fontSize: Theme.baseFontSize
-                color: Theme.txtHintColor
-                wrapMode: Text.WordWrap
             }
 
             DsInputWithLabel {
@@ -257,7 +267,9 @@ DsDrawer {
                     width: parent.width
                     height: Theme.inputHeight + Theme.xsSpacing
                     radius: Theme.btnRadius
-                    bgColor: Theme.bodyColor
+                    bgColor: Theme.baseColor
+                    borderWidth: 1
+                    borderColor: Theme.shadowColor
                     model: globalModels.paymentKindCatalog
                     popupHeight: 280
                     formattingFunc: function(obj) { return obj ? obj.label : "" }
@@ -393,6 +405,7 @@ DsDrawer {
 
                     DsSwitch {
                         id: requireTxnSwitch
+                        compact: true
                         Layout.alignment: Qt.AlignVCenter
                     }
                 }
@@ -417,6 +430,7 @@ DsDrawer {
 
                     DsSwitch {
                         id: syncSwitch
+                        compact: true
                         Layout.alignment: Qt.AlignVCenter
                     }
                 }
@@ -444,6 +458,7 @@ DsDrawer {
 
                     DsSwitch {
                         id: offlineSwitch
+                        compact: true
                         Layout.alignment: Qt.AlignVCenter
                     }
                 }
@@ -462,6 +477,7 @@ DsDrawer {
 
                     DsSwitch {
                         id: txnCodeSwitch
+                        compact: true
                         Layout.alignment: Qt.AlignVCenter
                     }
                 }
@@ -484,7 +500,51 @@ DsDrawer {
 
                 DsSwitch {
                     id: referenceSwitch
+                    compact: true
                     Layout.alignment: Qt.AlignVCenter
+                }
+            }
+
+            Column {
+                width: parent.width
+                spacing: Theme.xsSpacing
+                visible: root.kind === "credit"
+
+                RowLayout {
+                    width: parent.width
+                    spacing: Theme.smSpacing
+
+                    DsLabel {
+                        text: qsTr("Limit how much can go on credit")
+                        fontSize: Theme.baseFontSize
+                        color: Theme.txtPrimaryColor
+                        wrapMode: Text.WordWrap
+                        Layout.fillWidth: true
+                    }
+
+                    DsSwitch {
+                        id: capSwitch
+                        compact: true
+                        Layout.alignment: Qt.AlignVCenter
+                    }
+                }
+
+                DsInputWithLabel {
+                    id: capInput
+                    width: parent.width
+                    visible: capSwitch.checked
+                    color: Theme.bodyColor
+                    label: qsTr("Sign-off above")
+                    input.placeholderText: qsTr("5000")
+                }
+
+                DsLabel {
+                    width: parent.width
+                    visible: capSwitch.checked
+                    text: qsTr("A manager PIN is required when the credit on a sale is above this amount.")
+                    fontSize: Theme.smFontSize
+                    color: Theme.txtHintColor
+                    wrapMode: Text.WordWrap
                 }
             }
         }

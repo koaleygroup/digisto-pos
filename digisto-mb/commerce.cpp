@@ -1170,6 +1170,29 @@ void registerCommerceRoutes(::mb::MantisBase& app)
                 }
             }
 
+            bool creditNeedsSignOff = false;
+            if (payments.is_object()) {
+                for (auto it = payments.begin(); it != payments.end(); ++it) {
+                    if (!it.value().is_object()) {
+                        continue;
+                    }
+                    const auto& pay = it.value();
+                    const std::string kind = pay.value("kind", pay.value("type", it.key()));
+                    if (kind != "credit" && it.key() != "credit") {
+                        continue;
+                    }
+                    const auto data = pay.value("data", ::mb::json::object());
+                    const double cap = data.is_object() ? jsonNumber(data, "credit_cap", 0) : 0;
+                    if (cap > 0 && jsonNumber(pay, "amount", 0) > cap + 0.001) {
+                        creditNeedsSignOff = true;
+                    }
+                }
+            }
+            if (creditNeedsSignOff && !manualAuthorized(req.mbApp(), auth, body, business)) {
+                res.sendJSON(400, {{"message", "A manager PIN is required for credit above the limit"}});
+                return;
+            }
+
             const auto shift = findOpenShift(req.mbApp(), tellerId);
             if (!shift.is_object()) {
                 res.sendJSON(400, {{"message", "Open a shift before selling"}});

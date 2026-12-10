@@ -311,6 +311,9 @@ QVariantMap defaultMethodConfig(const QString &kind)
         config.insert(QStringLiteral("requireTxnCode"), true);
     } else if (kind == QLatin1String("cheque") || kind == QLatin1String("voucher")) {
         config.insert(QStringLiteral("requireReference"), true);
+    } else if (kind == QLatin1String("credit")) {
+        config.insert(QStringLiteral("capEnabled"), false);
+        config.insert(QStringLiteral("capAmount"), 0);
     } else if (kind == QLatin1String("other")) {
         config.insert(QStringLiteral("requireReference"), false);
     }
@@ -405,7 +408,7 @@ QVariantMap normalizeMethod(const QVariantMap &in, QStringList &usedIds)
     method.insert(QStringLiteral("id"), unique);
     method.insert(QStringLiteral("kind"), kind);
     method.insert(QStringLiteral("name"), name);
-    method.insert(QStringLiteral("enabled"), kind == QLatin1String("cash") ? true : in.value(QStringLiteral("enabled"), true).toBool());
+    method.insert(QStringLiteral("enabled"), in.value(QStringLiteral("enabled"), true).toBool());
     method.insert(QStringLiteral("config"), config);
     return method;
 }
@@ -479,9 +482,6 @@ QStringList DsController::allowedPaymentModeIds() const
                 ids << id;
             }
         }
-    }
-    if (ids.isEmpty()) {
-        ids << QStringLiteral("cash");
     }
     return ids;
 }
@@ -610,9 +610,6 @@ void DsController::setPaymentMethods(const QVariantList &methods)
             enabled << method.value(QStringLiteral("id")).toString();
         }
     }
-    if (enabled.isEmpty()) {
-        enabled << QStringLiteral("cash");
-    }
     const QByteArray modeJson = QJsonDocument(QJsonArray::fromStringList(enabled)).toJson(QJsonDocument::Compact);
     setValue(QStringLiteral("paymentModes"), QStringLiteral("string"), QString::fromUtf8(modeJson));
 
@@ -638,9 +635,6 @@ void DsController::setAllowedPaymentModeIds(const QStringList &ids)
             wanted << trimmed;
         }
     }
-    if (wanted.isEmpty()) {
-        wanted << QStringLiteral("cash");
-    }
 
     QVariantList next = paymentMethods();
     QStringList present;
@@ -648,9 +642,7 @@ void DsController::setAllowedPaymentModeIds(const QStringList &ids)
         QVariantMap method = entry.toMap();
         const QString id = method.value(QStringLiteral("id")).toString();
         present << id;
-        if (method.value(QStringLiteral("kind")).toString() != QLatin1String("cash")) {
-            method.insert(QStringLiteral("enabled"), wanted.contains(id));
-        }
+        method.insert(QStringLiteral("enabled"), wanted.contains(id));
         entry = method;
     }
     for (const QString &id : wanted) {

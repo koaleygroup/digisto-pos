@@ -290,7 +290,7 @@ DsDrawer {
             DsSettingsCard {
                 width: parent.width
                 title: qsTr("Payment methods")
-                desc: qsTr("Cashiers take payment with the methods set under Settings, then Payments. Cash stays available, and card or mobile money can be added more than once.")
+                desc: qsTr("Cashiers take payment with the methods set under Settings, then Payments. Card or mobile money can be added more than once.")
             }
 
             // Bottom spacer ...

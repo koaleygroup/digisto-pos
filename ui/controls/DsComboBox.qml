@@ -91,8 +91,8 @@ ComboBox {
         radius: Theme.xsSpacing
         implicitWidth: 120
         implicitHeight: Theme.btnHeight
-        border.color: Theme.baseAlt1Color
-        border.width: control.visualFocus ? 1 : 0
+        border.color: Theme.shadowColor
+        border.width: 1
     }
 
     popup: Popup {
