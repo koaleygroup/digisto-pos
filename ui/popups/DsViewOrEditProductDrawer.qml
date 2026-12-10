@@ -168,19 +168,6 @@ DsDrawer {
             onClicked: addItem()
         },
 
-        DsButton {
-            busy: stockadjustrequest.running
-            text: qsTr("Set stock")
-            iconType: IconType.databaseEdit
-            enabled: dsPermissionManager.canUpdateInventory
-            visible: !!root.dataModel && dsPermissionManager.canUpdateInventory
-            bgColor: Theme.baseColor
-            borderWidth: 1
-            borderColor: Theme.baseAlt3Color
-            Layout.alignment: Qt.AlignVCenter
-
-            onClicked: setStock()
-        }
     ]
 
     ScrollView {
@@ -261,16 +248,42 @@ DsDrawer {
                     anchors.horizontalCenter: parent.horizontalCenter
                 }
 
-                DsInputWithLabel {
-                    id: stockinput
-                    label: root.dataModel ? qsTr("Counted stock") : qsTr("Stock")
-                    readOnly: root.dataModel
-                               ? !dsPermissionManager.canUpdateInventory
-                               : !root.isEditing
-                    input.placeholderText: qsTr("i.e. 20")
-                    validator: IntValidator{ bottom: 0 }
+                Column {
                     width: parent.width - 2*Theme.baseSpacing
+                    spacing: Theme.btnRadius
                     anchors.horizontalCenter: parent.horizontalCenter
+
+                    DsInputWithLabel {
+                        id: stockinput
+                        label: root.dataModel ? qsTr("Quantity on hand") : qsTr("Starting stock")
+                        readOnly: root.dataModel
+                                   ? !dsPermissionManager.canUpdateInventory
+                                   : !root.isEditing
+                        input.placeholderText: qsTr("i.e. 20")
+                        validator: IntValidator{ bottom: 0 }
+                        width: parent.width
+                        onTextAccepted: if (root.dataModel && !internal.toEdit) setStock()
+                    }
+
+                    DsLabel {
+                        visible: !!root.dataModel && !internal.toEdit
+                        width: parent.width
+                        text: qsTr("This is how many you have. Save count writes this number and leaves the name and prices as they are.")
+                        fontSize: Theme.smFontSize
+                        color: Theme.txtHintColor
+                        wrapMode: Text.WordWrap
+                    }
+
+                    DsButton {
+                        visible: !!root.dataModel && !internal.toEdit && dsPermissionManager.canUpdateInventory
+                        busy: stockadjustrequest.running
+                        text: qsTr("Save count")
+                        enabled: dsPermissionManager.canUpdateInventory
+                        bgColor: Theme.baseColor
+                        borderWidth: 1
+                        borderColor: Theme.baseAlt3Color
+                        onClicked: setStock()
+                    }
                 }
 
                 DsInputWithPreview {
@@ -509,7 +522,7 @@ DsDrawer {
         var res = stockadjustrequest.send()
         if (res.status === 200) {
             dataModel.stock = res.data.stock
-            toast.success(qsTr("Stock updated"))
+            toast.success(qsTr("Quantity on hand saved"))
             root.productUpdated()
         } else {
             toast.error(qsTr("We encountered an error") + `: ${Utils.error(res)}`)

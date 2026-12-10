@@ -2,12 +2,13 @@ import QtQuick
 import QtQuick.Effects
 import Qt.labs.qmlmodels
 import Qt5Compat.GraphicalEffects
+import QtQuick.Controls
 import QtQuick.Controls.Basic
 import app.digisto.modules
 
 DsButton {
     id: root
-    endIcon: IconType.caretDown
+    endIcon: popup.opened && opensUpward ? IconType.caretUp : IconType.caretDown
 
     property ListModel menuModel: ListModel {}
     property alias menuPopup: popup
@@ -22,18 +23,26 @@ DsButton {
     onClicked: {
         if (!hovered)
             return
-        var popupHeight = menulv.height + Theme.smSpacing / 2
-        var bottom = mapToItem(mainApp.contentItem, 0, height + Theme.smSpacing / 2 + popupHeight).y
-        opensUpward = bottom > mainApp.height - Theme.smSpacing
+        var overlay = Overlay.overlay
+        if (!overlay)
+            return
+        var menuHeight = menulv.height + Theme.smSpacing / 2
+        var menuWidth = Math.max(200, width) + Theme.smSpacing
+        var below = mapToItem(overlay, 0, height + Theme.smSpacing / 2)
+        var above = mapToItem(overlay, 0, -Theme.smSpacing / 2)
+        opensUpward = below.y + menuHeight > overlay.height - Theme.smSpacing
+        var x = below.x + width - menuWidth
+        var y = opensUpward ? above.y - menuHeight : below.y
+        popup.x = Math.max(Theme.xsSpacing, Math.min(x, overlay.width - menuWidth - Theme.xsSpacing))
+        popup.y = Math.max(Theme.xsSpacing, Math.min(y, overlay.height - menuHeight - Theme.xsSpacing))
         popup.open()
     }
 
     Popup {
         id: popup
+        parent: Overlay.overlay
         implicitWidth: Math.max(200, root.width) + Theme.smSpacing
         height: menulv.height + Theme.smSpacing/2
-        x: root.width - popup.width
-        y: root.opensUpward ? -height - Theme.smSpacing / 2 : root.height + Theme.smSpacing / 2
 
         background: Item {
             Rectangle {

@@ -59,10 +59,29 @@ require_in_appdir() {
     fi
 }
 
+CMAKE_VERSION="$(sed -n 's/^project(digistoapp VERSION \([0-9][0-9.]*\).*/\1/p' "${ROOT}/CMakeLists.txt")"
+if [[ -z "${CMAKE_VERSION}" ]]; then
+    echo "Could not read the project version from CMakeLists.txt." >&2
+    exit 1
+fi
+# On a tagged CI build, the git tag is the version users should see,
+# including prerelease labels: v0.1.0-rc.1 -> 0.1.0-rc.1.
+APP_VERSION="${CMAKE_VERSION}"
+if [[ -n "${GITHUB_REF_NAME:-}" ]]; then
+    tag_version="${GITHUB_REF_NAME#v}"
+    if [[ "${tag_version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+([._-][0-9A-Za-z.]+)?$ ]]; then
+        APP_VERSION="${tag_version}"
+    else
+        echo "Git tag '${GITHUB_REF_NAME}' is not a version string. Using ${CMAKE_VERSION}." >&2
+    fi
+fi
+echo "Application version: ${APP_VERSION}"
+
 echo "Configuring Release build in ${BUILD_DIR}"
 cmake -S "${ROOT}" -B "${BUILD_DIR}" -G Ninja \
     -DCMAKE_BUILD_TYPE=Release \
-    -DCMAKE_PREFIX_PATH="${QT_ROOT_DIR}"
+    -DCMAKE_PREFIX_PATH="${QT_ROOT_DIR}" \
+    -DDIGISTO_VERSION="${APP_VERSION}"
 cmake --build "${BUILD_DIR}"
 
 if ! grep -q 'CMAKE_BUILD_TYPE:STRING=Release' "${BUILD_DIR}/CMakeCache.txt"; then
@@ -90,11 +109,7 @@ download_tool \
     "${TOOL_DIR}/linuxdeploy-plugin-qt-x86_64.AppImage"
 ln -sfn "${TOOL_DIR}/linuxdeploy-plugin-qt-x86_64.AppImage" "${TOOL_DIR}/linuxdeploy-plugin-qt"
 
-VERSION="$(sed -n 's/^project(digistoapp VERSION \([0-9][0-9.]*\).*/\1/p' "${ROOT}/CMakeLists.txt")"
-if [[ -z "${VERSION}" ]]; then
-    echo "Could not read the project version from CMakeLists.txt." >&2
-    exit 1
-fi
+VERSION="${APP_VERSION}"
 
 PQ_LIB="$(resolve_soname libpq.so.5)"
 UUID_LIB="$(resolve_soname libuuid.so.1)"

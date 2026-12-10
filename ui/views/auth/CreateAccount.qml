@@ -39,6 +39,7 @@ DsPage {
                 mandatory: true
                 errorString: qsTr("Invalid Email Address")
                 input.placeholderText: qsTr("user@example.com")
+                onTextAccepted: createUserAccount()
             }
 
             DsInputWithLabel {
@@ -48,6 +49,7 @@ DsPage {
                 mandatory: true
                 input.placeholderText: qsTr("John Doe")
                 errorString: qsTr("Invalid user full name")
+                onTextAccepted: createUserAccount()
             }
 
             DsInputMobileNumber {
@@ -58,6 +60,7 @@ DsPage {
                 validator: IntValidator{bottom: 1000000}
                 input.placeholderText: qsTr("7xx xxx xxx")
                 errorString: qsTr("Invalid mobile number")
+                onTextAccepted: createUserAccount()
             }
 
             Row {
@@ -72,6 +75,7 @@ DsPage {
                     label: qsTr("Password")
                     input.placeholderText: qsTr("********")
                     errorString: qsTr("Empty or short password")
+                    onTextAccepted: createUserAccount()
                 }
 
                 DsInputWithLabel {
@@ -82,6 +86,7 @@ DsPage {
                     label: qsTr("Confirm Password")
                     input.placeholderText: qsTr("********")
                     errorString: qsTr("Empty or short password")
+                    onTextAccepted: createUserAccount()
                 }
             }
 

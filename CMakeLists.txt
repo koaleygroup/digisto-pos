@@ -1,6 +1,21 @@
 cmake_minimum_required(VERSION 3.16)
 
 project(digistoapp VERSION 0.26.0 LANGUAGES CXX)
+# Full string shown in the app. Numeric PROJECT_VERSION cannot hold a
+# prerelease label. CI passes the git tag, for example 0.26.0-rc.1.
+set(DIGISTO_VERSION "${PROJECT_VERSION}" CACHE STRING
+    "Application version string, including a prerelease label when CI builds a tag")
+if(DIGISTO_VERSION STREQUAL "")
+    set(DIGISTO_VERSION "${PROJECT_VERSION}")
+endif()
+set(DIGISTO_VERSION_MAJOR "${PROJECT_VERSION_MAJOR}")
+set(DIGISTO_VERSION_MINOR "${PROJECT_VERSION_MINOR}")
+set(DIGISTO_VERSION_PATCH "${PROJECT_VERSION_PATCH}")
+if(DIGISTO_VERSION MATCHES "^([0-9]+)\\.([0-9]+)\\.([0-9]+)")
+    set(DIGISTO_VERSION_MAJOR "${CMAKE_MATCH_1}")
+    set(DIGISTO_VERSION_MINOR "${CMAKE_MATCH_2}")
+    set(DIGISTO_VERSION_PATCH "${CMAKE_MATCH_3}")
+endif()
 set(CMAKE_CXX_STANDARD 20)
 
 set(CMAKE_CXX_STANDARD_REQUIRED ON)

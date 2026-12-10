@@ -105,6 +105,7 @@ DsPage {
                         visible: loginPage.mode === "setup"
                         label: qsTr("Full name")
                         input.placeholderText: qsTr("Alex Manager")
+                        onTextAccepted: loginPage.submitPage()
                     }
 
                     DsLabel {
@@ -124,6 +125,7 @@ DsPage {
                         label: qsTr("Email/Username")
                         errorString: qsTr("Invalid email or username")
                         input.placeholderText: qsTr("user@example.com")
+                        onTextAccepted: loginPage.submitPage()
                     }
 
                     DsInputWithLabel {
@@ -134,6 +136,7 @@ DsPage {
                         label: qsTr("PIN or password")
                         input.placeholderText: qsTr("PIN or password")
                         errorString: qsTr("Empty or short password")
+                        onTextAccepted: loginPage.submitPage()
                     }
                 }
 
@@ -157,12 +160,7 @@ DsPage {
                     width: parent.width
                     visible: loginPage.mode !== "home"
                     text: loginPage.mode === "setup" ? qsTr("Create owner") : qsTr("Login")
-                    onClicked: {
-                        if (loginPage.mode === "setup")
-                            createOwner()
-                        else
-                            signIn()
-                    }
+                    onClicked: loginPage.submitPage()
                 }
 
                 DsLabel {
@@ -296,6 +294,15 @@ DsPage {
             dsController.isLoggedIn = Djs.checkIfLoggedIn()
             toast.success(qsTr("Login Success!"))
         }
+    }
+
+    function submitPage() {
+        if (mode === "home")
+            return
+        if (mode === "setup")
+            createOwner()
+        else
+            signIn()
     }
 
     function createOwner() {
