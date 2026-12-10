@@ -96,9 +96,13 @@ DsSettingsStackPage {
             }
 
             DsSwitch {
-                checked: true
-                bgColor: Theme.bodyColor
+                checked: dsController.checkUpdatesOnBoot
                 Layout.alignment: Qt.AlignVCenter
+
+                onCheckedChanged: {
+                    dsController.checkUpdatesOnBoot = checked
+                    dsController.setValue("checkUpdatesOnBoot", "bool", checked)
+                }
             }
         }
 
@@ -106,7 +110,29 @@ DsSettingsStackPage {
             width: parent.width
 
             DsLabel {
-                text: qsTr("Version %1").arg(Qt.application.version || "0.3.0")
+                text: qsTr("Include beta / pre-release builds")
+                fontSize: Theme.baseFontSize
+                color: Theme.txtPrimaryColor
+                Layout.fillWidth: true
+                Layout.alignment: Qt.AlignVCenter
+            }
+
+            DsSwitch {
+                checked: dsController.includeBetaUpdates
+                Layout.alignment: Qt.AlignVCenter
+
+                onCheckedChanged: {
+                    dsController.includeBetaUpdates = checked
+                    dsController.setValue("includeBetaUpdates", "bool", checked)
+                }
+            }
+        }
+
+        RowLayout {
+            width: parent.width
+
+            DsLabel {
+                text: qsTr("Version %1").arg(appUpdater.currentVersion || Qt.application.version || "0.0.0")
                 fontSize: Theme.baseFontSize
                 color: Theme.txtPrimaryColor
                 Layout.fillWidth: true
@@ -115,10 +141,21 @@ DsSettingsStackPage {
 
             DsButton {
                 text: qsTr("Check for Updates")
+                busy: appUpdater.checking
+                enabled: !appUpdater.checking && !appUpdater.downloading
                 Layout.alignment: Qt.AlignVCenter
 
-                onClicked: toast.warning("Oops, this feature is not implemented yet!")
+                onClicked: appUpdater.checkForUpdates(dsController.includeBetaUpdates, false)
             }
+        }
+
+        DsLabel {
+            visible: !!appUpdater.statusMessage
+            width: parent.width
+            text: appUpdater.statusMessage
+            fontSize: Theme.smFontSize
+            color: Theme.txtHintColor
+            wrapMode: Text.WordWrap
         }
     }
 }

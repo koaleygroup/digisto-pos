@@ -46,6 +46,7 @@
         <file>ui/popups/DsPaymentMethodDrawer.qml</file>
         <file>ui/popups/DsHelpDrawer.qml</file>
         <file>ui/popups/DsAboutPopup.qml</file>
+        <file>ui/popups/DsUpdateAvailablePopup.qml</file>
         <file>ui/controls/DsToolTip.qml</file>
         <file>ui/views/OrganizationPage.qml</file>
         <file>ui/controls/DsFormTextElement.qml</file>

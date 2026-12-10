@@ -41,6 +41,7 @@ set(SOURCES
     resources.qrc
     src/globals.h
     src/dscontroller.cpp src/dscontroller.h
+    src/appupdater.cpp src/appupdater.h
     src/requests.cpp src/requests.h
     src/qaesencryption.h src/qaesencryption.cpp
 
@@ -84,6 +85,7 @@ target_link_libraries(digisto-pos
     Qt6::Core
     Qt6::Quick
     Qt6::Widgets
+    Qt6::Network
     Qt6::PrintSupport
     QXlsx::QXlsx
 )

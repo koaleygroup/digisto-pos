@@ -6,6 +6,7 @@
 
 // User defined headers
 #include "dscontroller.h"
+#include "appupdater.h"
 #include "requests.h"
 #include "permissionmanager.h"
 #include "singleinstanceguard.h"
@@ -34,12 +35,14 @@ int main(int argc, char *argv[])
 
     // Create the dscontroller instance
     DsController dsController;
+    AppUpdater appUpdater;
     PermissionManager pMan{&dsController, &dsController};
     ReceiptPrinter receiptPrinter;
     QQmlApplicationEngine engine;
 
     // Register dscontroller to QML
     engine.rootContext()->setContextProperty("dsController", &dsController);
+    engine.rootContext()->setContextProperty("appUpdater", &appUpdater);
     engine.rootContext()->setContextProperty("dsPermissionManager", &pMan);
     engine.rootContext()->setContextProperty("receiptPrinter", &receiptPrinter);
 

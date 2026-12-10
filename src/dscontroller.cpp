@@ -21,6 +21,8 @@ DsController::DsController(QObject *parent)
     m_isDarkTheme(false),
     m_startWindowMaximized(false),
     m_systemWindowBorder(false),
+    m_checkUpdatesOnBoot(true),
+    m_includeBetaUpdates(false),
     m_platform(QSysInfo::productType()),
     m_isLoggedIn(false),
     mbWorker(nullptr)
@@ -81,6 +83,13 @@ DsController::DsController(QObject *parent)
     // Get/Restore the desktop window border. Off uses the in-app frame.
     QVariant systemWindowBorder=getValue("systemWindowBorder","bool");
     m_systemWindowBorder = systemWindowBorder.isNull() ? false : systemWindowBorder.toBool();
+
+    // Get/Restore updater preferences
+    QVariant checkUpdatesOnBoot=getValue("checkUpdatesOnBoot","bool");
+    m_checkUpdatesOnBoot = checkUpdatesOnBoot.isNull() ? true : checkUpdatesOnBoot.toBool();
+
+    QVariant includeBetaUpdates=getValue("includeBetaUpdates","bool");
+    m_includeBetaUpdates = includeBetaUpdates.isNull() ? false : includeBetaUpdates.toBool();
 
     // Get/Restore login token
     QVariant token=getValue("token","string");
