@@ -38,6 +38,8 @@ public:
     Q_PROPERTY(bool isDarkTheme MEMBER m_isDarkTheme NOTIFY isDarkThemeChanged FINAL)
     Q_PROPERTY(bool startWindowMaximized MEMBER m_startWindowMaximized NOTIFY startWindowMaximizedChanged FINAL)
     Q_PROPERTY(bool systemWindowBorder MEMBER m_systemWindowBorder NOTIFY systemWindowBorderChanged FINAL)
+    Q_PROPERTY(bool checkUpdatesOnBoot MEMBER m_checkUpdatesOnBoot NOTIFY checkUpdatesOnBootChanged FINAL)
+    Q_PROPERTY(bool includeBetaUpdates MEMBER m_includeBetaUpdates NOTIFY includeBetaUpdatesChanged FINAL)
 
     // Platform properties
     Q_PROPERTY(QString encryptionKey MEMBER m_encryptionKey NOTIFY encryptionKeyChanged FINAL)
@@ -157,6 +159,10 @@ signals:
 
     void systemWindowBorderChanged();
 
+    void checkUpdatesOnBootChanged();
+
+    void includeBetaUpdatesChanged();
+
     void baseUrlChanged();
 
     void isLoggedInChanged();
@@ -178,6 +184,8 @@ private:
     bool m_isDarkTheme;
     bool m_startWindowMaximized;
     bool m_systemWindowBorder;
+    bool m_checkUpdatesOnBoot;
+    bool m_includeBetaUpdates;
     std::shared_ptr<QSettings> settings;
     QString m_encryptionKey;
     QString m_encryptionSalt;

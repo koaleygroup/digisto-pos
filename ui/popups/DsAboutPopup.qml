@@ -76,10 +76,18 @@ DsPopup {
 
             DsLabel {
                 width: parent.width
-                text: qsTr("Version %1").arg(Qt.application.version || "0.3.0")
+                text: qsTr("Version %1").arg(appUpdater.currentVersion || Qt.application.version || "0.0.0")
                 fontSize: Theme.smFontSize
                 color: Theme.txtPrimaryColor
                 horizontalAlignment: Text.AlignHCenter
+            }
+
+            DsButton {
+                text: qsTr("Check for Updates")
+                width: parent.width
+                busy: appUpdater.checking
+                enabled: !appUpdater.checking && !appUpdater.downloading
+                onClicked: appUpdater.checkForUpdates(dsController.includeBetaUpdates, false)
             }
 
             DsLabel {

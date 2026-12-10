@@ -89,6 +89,14 @@ Window {
         id: confirmPasswordPopup
     }
 
+    DsUpdateAvailablePopup {
+        id: updateAvailablePopup
+    }
+
+    function openUpdateAvailablePopup() {
+        updateAvailablePopup.open()
+    }
+
     function confirmSettingsChange(module, action, area, onOk, onCancel) {
         confirmPasswordPopup.ask(module, action, area, onOk, onCancel)
     }
@@ -214,7 +222,42 @@ Window {
     // onCompleted signal handler
     // ------------------------------------------------------------------------------ //
 
-    Component.onCompleted: applyDevices()
+    Component.onCompleted: {
+        applyDevices()
+        if (dsController.checkUpdatesOnBoot)
+            bootUpdateCheckTimer.start()
+    }
+
+    Timer {
+        id: bootUpdateCheckTimer
+        interval: 2500
+        repeat: false
+        onTriggered: appUpdater.checkForUpdates(dsController.includeBetaUpdates, true)
+    }
+
+    Connections {
+        target: appUpdater
+
+        function onCheckFinished(updateAvailable, silent) {
+            if (updateAvailable) {
+                openUpdateAvailablePopup()
+                return
+            }
+            if (!silent && appUpdater.statusMessage)
+                toast.info(appUpdater.statusMessage)
+        }
+
+        function onDownloadFinished(ok, pathOrError) {
+            if (updateAvailablePopup.visible)
+                return
+            if (ok) {
+                toast.success(qsTr("Update saved to Downloads"))
+                dsController.openContainingFolder(pathOrError)
+            } else if (pathOrError) {
+                toast.error(pathOrError)
+            }
+        }
+    }
 
     function applyDevices() {
         var devices = dsController.deviceSettings()
