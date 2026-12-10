@@ -1,18 +1,13 @@
 import QtQuick
-import QtQuick.Controls.Basic
+import QtQuick.Controls
 import QtQuick.Layouts
 import app.digisto.modules
 
 import "../controls"
 
-Popup {
+DsDrawer {
     id: root
-    width: 560
-    height: 560
-    modal: true
-    x: (mainApp.width-width)/2
-    y: (mainApp.height-height)/2
-    closePolicy: Popup.NoAutoClose
+    width: Math.min(560, mainApp.width * 0.92)
 
     // Optional pre-selected creditor (from list / audit).
     property var creditor: null
@@ -21,44 +16,37 @@ Popup {
 
     property var openSales: []
     property int selectedSaleIndex: -1
+    property bool resetting: false
 
-    background: Rectangle {
-        color: Theme.bodyColor
-        radius: Theme.btnRadius
+    title: qsTr("Record Repayment")
+
+    footerActions: DsButton {
+        enabled: dsPermissionManager.canUpdateCreditors
+                 && !repayrequest.running
+                 && !opensalesrequest.running
+        busy: repayrequest.running || opensalesrequest.running
+        text: qsTr("Submit Repayment")
+        iconType: IconType.receiptRefund
+        bgColor: Theme.successColor
+        textColor: Theme.baseColor
+        Layout.alignment: Qt.AlignVCenter
+        onClicked: submitRepayment()
     }
 
-    contentItem: Item {
+    ScrollView {
+        id: scrollView
+        clip: true
         anchors.fill: parent
+        anchors.leftMargin: Theme.baseSpacing
+        anchors.rightMargin: Theme.baseSpacing
+        anchors.topMargin: Theme.smSpacing
+        anchors.bottomMargin: Theme.baseSpacing
+        contentWidth: availableWidth
+        ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
 
-        ColumnLayout {
+        Column {
+            width: scrollView.availableWidth
             spacing: Theme.smSpacing
-            anchors.fill: parent
-            anchors.margins: Theme.baseSpacing
-
-            Item {
-                Layout.fillWidth: true
-                Layout.preferredHeight: Theme.btnHeight
-
-                DsLabel {
-                    fontSize: Theme.h1
-                    color: Theme.txtHintColor
-                    text: qsTr("Record Repayment")
-                    anchors.verticalCenter: parent.verticalCenter
-                    anchors.left: parent.left
-                }
-
-                DsIconButton {
-                    iconType: IconType.x
-                    textColor: Theme.txtPrimaryColor
-                    bgColor: "transparent"
-                    bgHover: withOpacity(Theme.baseAlt1Color, 0.8)
-                    bgDown: withOpacity(Theme.baseAlt1Color, 0.6)
-                    radius: height/2
-                    anchors.verticalCenter: parent.verticalCenter
-                    anchors.right: parent.right
-                    onClicked: root.close()
-                }
-            }
 
             DsInputSelectorWithSearch {
                 id: creditorSelector
@@ -69,20 +57,14 @@ Popup {
                 displayFields: ["name", "id_number"]
                 collection: "creditors"
                 searchInput.placeholderText: qsTr("Search creditor by name…")
-                Layout.fillWidth: true
+                width: parent.width
                 sortByKey: "name"
                 sortAsc: true
-
-            }
-
-            Connections {
-                target: creditorSelector.dataModel
-                function onCountChanged() { syncCreditorFromSelector() }
             }
 
             DsLabel {
                 visible: root.lockCreditor && !!root.creditor
-                Layout.fillWidth: true
+                width: parent.width
                 text: root.creditor
                       ? qsTr("Creditor: %1 — Outstanding %2 %3")
                             .arg(root.creditor.name || "")
@@ -96,16 +78,17 @@ Popup {
 
             DsLabel {
                 visible: !root.lockCreditor && root.creditor
-                Layout.fillWidth: true
+                width: parent.width
                 text: qsTr("Outstanding balance: %1 %2")
                         .arg(orgCurrency.symbol)
                         .arg(Utils.commafy((root.creditor && root.creditor.balance) ? root.creditor.balance : 0))
                 color: Theme.txtHintColor
                 fontSize: Theme.smFontSize
+                wrapMode: Text.WordWrap
             }
 
-            ColumnLayout {
-                Layout.fillWidth: true
+            Column {
+                width: parent.width
                 spacing: Theme.btnRadius
 
                 DsLabel {
@@ -116,7 +99,7 @@ Popup {
 
                 DsComboBox {
                     id: salecb
-                    Layout.fillWidth: true
+                    width: parent.width
                     height: Theme.inputHeight + Theme.xsSpacing
                     radius: Theme.btnRadius
                     bgColor: Theme.bodyColor
@@ -142,7 +125,7 @@ Popup {
 
                 DsLabel {
                     visible: !!root.creditor && root.openSales.length === 0
-                    Layout.fillWidth: true
+                    width: parent.width
                     wrapMode: Text.WordWrap
                     text: qsTr("No open credit sales found for this creditor. You can still repay against the outstanding balance without attaching a sale.")
                     color: Theme.txtHintColor
@@ -155,31 +138,42 @@ Popup {
                 mandatory: true
                 label: qsTr("Amount to repay") + ` (${orgCurrency.symbol})`
                 input.placeholderText: qsTr("0.0")
-                Layout.fillWidth: true
+                width: parent.width
                 validator: DoubleValidator { bottom: 0.01 }
             }
 
-            DsComboBox {
-                id: methodcb
-                Layout.fillWidth: true
-                height: Theme.inputHeight + Theme.xsSpacing
-                radius: Theme.btnRadius
-                bgColor: Theme.bodyColor
-                textRole: "label"
-                model: [
-                    { id: "cash", label: qsTr("Cash") },
-                    { id: "mpesa", label: qsTr("M-Pesa") },
-                    { id: "card", label: qsTr("Card") },
-                    { id: "bank_transfer", label: qsTr("Bank Transfer") },
-                    { id: "cheque", label: qsTr("Cheque") },
-                    { id: "other", label: qsTr("Other") }
-                ]
-                formattingFunc: function(v) {
-                    if (!v)
-                        return "--"
-                    if (typeof v === "object")
-                        return v.label || "--"
-                    return String(v)
+            Column {
+                width: parent.width
+                spacing: Theme.btnRadius
+
+                DsLabel {
+                    text: qsTr("Payment method")
+                    color: Theme.txtPrimaryColor
+                    fontSize: Theme.smFontSize
+                }
+
+                DsComboBox {
+                    id: methodcb
+                    width: parent.width
+                    height: Theme.inputHeight + Theme.xsSpacing
+                    radius: Theme.btnRadius
+                    bgColor: Theme.bodyColor
+                    textRole: "label"
+                    model: [
+                        { id: "cash", label: qsTr("Cash") },
+                        { id: "mpesa", label: qsTr("M-Pesa") },
+                        { id: "card", label: qsTr("Card") },
+                        { id: "bank_transfer", label: qsTr("Bank Transfer") },
+                        { id: "cheque", label: qsTr("Cheque") },
+                        { id: "other", label: qsTr("Other") }
+                    ]
+                    formattingFunc: function(v) {
+                        if (!v)
+                            return "--"
+                        if (typeof v === "object")
+                            return v.label || "--"
+                        return String(v)
+                    }
                 }
             }
 
@@ -187,20 +181,14 @@ Popup {
                 id: notesinput
                 label: qsTr("Notes")
                 input.placeholderText: qsTr("Optional")
-                Layout.fillWidth: true
-            }
-
-            Item { Layout.fillHeight: true; width: 1 }
-
-            DsButton {
-                Layout.alignment: Qt.AlignRight
-                enabled: dsPermissionManager.canUpdateCreditors
-                busy: repayrequest.running || opensalesrequest.running
-                text: qsTr("Submit Repayment")
-                iconType: IconType.receiptRefund
-                onClicked: submitRepayment()
+                width: parent.width
             }
         }
+    }
+
+    Connections {
+        target: creditorSelector.dataModel
+        function onCountChanged() { syncCreditorFromSelector() }
     }
 
     Requests {
@@ -220,7 +208,7 @@ Popup {
     }
 
     function syncCreditorFromSelector() {
-        if (root.lockCreditor)
+        if (root.lockCreditor || root.resetting)
             return
         if (creditorSelector.dataModel.count === 0) {
             root.creditor = null
@@ -250,7 +238,7 @@ Popup {
         opensalesrequest.query = { creditor_id: root.creditor.id }
         var res = opensalesrequest.send()
         if (res.status !== 200) {
-            toast.error(Utils.error(res))
+            mainApp.toast.error(Utils.error(res))
             return
         }
 
@@ -327,15 +315,16 @@ Popup {
         }
         var res = repayrequest.send()
         if (res.status === 200) {
-            toast.success(qsTr("Repayment recorded"))
             root.repaid()
             root.close()
+            mainApp.toast.success(qsTr("Repayment recorded"))
         } else {
             showMessage(qsTr("Repayment Error"), Utils.error(res))
         }
     }
 
     function resetForm() {
+        root.resetting = true
         amountinput.input.text = ""
         notesinput.input.text = ""
         methodcb.currentIndex = 0
@@ -344,20 +333,16 @@ Popup {
         salecb.currentIndex = -1
         if (!root.lockCreditor) {
             creditorSelector.dataModel.clear()
-            if (!root.creditor)
-                return
-            // Pre-fill selector when a creditor was passed without lock.
-            creditorSelector.dataModel.append(root.creditor)
+            if (root.creditor)
+                creditorSelector.dataModel.append(root.creditor)
         }
+        root.resetting = false
     }
 
     onOpened: {
         resetForm()
         if (root.creditor && root.creditor.id)
             loadOpenSales()
-        if (!root.lockCreditor)
-            amountinput.input.forceActiveFocus()
-        else
-            amountinput.input.forceActiveFocus()
+        amountinput.input.forceActiveFocus()
     }
 }

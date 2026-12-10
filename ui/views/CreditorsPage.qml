@@ -69,6 +69,49 @@ DsPage {
             Item { Layout.fillWidth: true; height: 1 }
         }
 
+        Flow {
+            Layout.fillWidth: true
+            Layout.leftMargin: Theme.baseSpacing
+            Layout.rightMargin: Theme.baseSpacing
+            Layout.preferredHeight: childrenRect.height
+            spacing: Theme.smSpacing
+
+            DsButton {
+                visible: activeTab === 0 && dsPermissionManager.canCreateCreditors
+                iconType: IconType.userPlus
+                text: qsTr("New creditor")
+                onClicked: openNewCreditor()
+            }
+
+            DsButton {
+                visible: activeTab === 0 && dsPermissionManager.canUpdateCreditors
+                iconType: IconType.receiptRefund
+                text: qsTr("Record repayment")
+                onClicked: openRepayment()
+            }
+
+            DsButton {
+                visible: activeTab === 0
+                iconType: IconType.creditCardPay
+                text: qsTr("Credit payments")
+                onClicked: showPayments()
+            }
+
+            DsButton {
+                visible: activeTab === 1 && dsPermissionManager.canUpdateCreditors
+                iconType: IconType.plus
+                text: qsTr("Add repayment")
+                onClicked: openRepayment()
+            }
+
+            DsButton {
+                visible: activeTab === 1
+                iconType: IconType.userDollar
+                text: qsTr("Creditors")
+                onClicked: showCreditors()
+            }
+        }
+
         DsSearchInputNoPopup {
             id: searchInput
             busy: listrequest.running
@@ -224,13 +267,13 @@ DsPage {
         ListElement { title: qsTr("Method"); sortable: false; width: 110; flex: 1; value: "payment_method" }
     }
 
-    DsNewCreditorPopup {
-        id: newcreditorpopup
+    DsNewCreditorDrawer {
+        id: newCreditorDrawer
         onCreditorAdded: reloadCurrent()
     }
 
-    DsCreditRepayPopup {
-        id: repaypopup
+    DsCreditRepayDrawer {
+        id: repayDrawer
         onRepaid: {
             reloadCurrent()
             if (auditDrawer.opened)
@@ -242,9 +285,7 @@ DsPage {
         id: auditDrawer
         onClosed: table.currentIndex = -1
         onRequestRepayment: function(c) {
-            repaypopup.creditor = c
-            repaypopup.lockCreditor = true
-            repaypopup.open()
+            openRepayment(c, true)
         }
     }
 
@@ -256,9 +297,7 @@ DsPage {
             auditDrawer.open()
         }
         onRecordRepayment: function(c) {
-            repaypopup.creditor = c
-            repaypopup.lockCreditor = true
-            repaypopup.open()
+            openRepayment(c, true)
         }
         onToggleApproved: function(c) {
             setCreditorApproved(c, !c.approved)
@@ -536,6 +575,16 @@ DsPage {
         reloadCurrent()
     }
 
+    function openNewCreditor() {
+        newCreditorDrawer.open()
+    }
+
+    function openRepayment(creditor, lock) {
+        repayDrawer.creditor = creditor || null
+        repayDrawer.lockCreditor = !!lock
+        repayDrawer.open()
+    }
+
     function consumeNav() {
         var action = globalModels.pendingAction
         if (!action || action.view !== "creditors" || action.serial === consumedSerial)
@@ -547,14 +596,12 @@ DsPage {
         }
         if (action.action === "new") {
             showCreditors()
-            newcreditorpopup.open()
+            openNewCreditor()
             return true
         }
         if (action.action === "repay") {
             showCreditors()
-            repaypopup.creditor = null
-            repaypopup.lockCreditor = false
-            repaypopup.open()
+            openRepayment()
             return true
         }
         showCreditors()

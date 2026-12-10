@@ -217,14 +217,15 @@ Drawer {
 
         DsMessageBox {
             id: messageBox
+            width: Math.min(400, Math.max(280, root.width - Theme.baseSpacing * 2))
             x: (root.width - width) / 2
             y: (root.height - height) / 2
             z: 30
 
-            function showMessage(title="", info="") {
-                title = title
-                info = info
-                open()
+            function showMessage(_title, _info) {
+                messageBox.title = _title
+                messageBox.info = _info
+                messageBox.open()
             }
         }
 

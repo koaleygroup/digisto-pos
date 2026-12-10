@@ -28,8 +28,8 @@
         <file>ui/views/StaffPage.qml</file>
         <file>ui/popups/DsStaffPopup.qml</file>
         <file>ui/popups/DsStaffContextMenu.qml</file>
-        <file>ui/popups/DsNewCreditorPopup.qml</file>
-        <file>ui/popups/DsCreditRepayPopup.qml</file>
+        <file>ui/popups/DsNewCreditorDrawer.qml</file>
+        <file>ui/popups/DsCreditRepayDrawer.qml</file>
         <file>ui/popups/DsCreditorAuditDrawer.qml</file>
         <file>ui/popups/DsCreditorContextMenu.qml</file>
         <file>ui/controls/DsSearchInput.qml</file>
