@@ -52,9 +52,8 @@ Rectangle {
             Layout.fillHeight: true
 
             function loadTableData() {
-                const today = new Date();
-                const date = new Date();
-                date.setDate(today.getDate() - 6); // 7 days ago
+                // Same inclusive start as Utils.last7DaysDates() / pill totals
+                const date = Utils.rollingDayWindowStarts(7).currentStart
                 var xdata = Utils.last7Days()
                 salesChart.xAxisLabels = xdata
                 salesChart.yAxisData = Array(xdata.length).fill(0);
@@ -68,12 +67,10 @@ Rectangle {
 
     // Repopulate the x-axis model
     function onDurationChanged() {
-        var today = new Date()
-
         switch(pillSelector.currentIndex) {
         case 0: {
-            const date = new Date();
-            date.setDate(today.getDate() - 6); // 7 days ago
+            // Inclusive 7-day window shared with dashboard pill helpers
+            const date = Utils.rollingDayWindowStarts(7).currentStart
 
             var xdata = Utils.last7Days()
             salesChart.xAxisLabels = xdata
@@ -84,8 +81,7 @@ Rectangle {
         }
 
         case 1: {
-            const date = new Date();
-            date.setDate(today.getDate() - 29); // 30 days ago
+            const date = Utils.rollingDayWindowStarts(30).currentStart
 
             xdata= Utils.last30Days()
             salesChart.xAxisLabels = xdata
@@ -96,8 +92,7 @@ Rectangle {
         }
 
         case 2: {
-            const startDate = new Date();
-            startDate.setMonth(today.getMonth() - 3); // Start from 3 months ago
+            const startDate = Utils.last3MonthsStarts().currentStart
 
             xdata= Utils.last3Months()
             salesChart.xAxisLabels = xdata
