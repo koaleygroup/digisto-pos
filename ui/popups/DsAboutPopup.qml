@@ -97,12 +97,12 @@ DsPopup {
 
             AboutLink {
                 label: qsTr("Star the git repo")
-                linkUrl: "https://github.com/codeartstudios/digisto-app"
+                linkUrl: "https://github.com/koaleygroup/digisto-pos"
             }
 
             AboutLink {
                 label: qsTr("Report an issue")
-                linkUrl: "https://github.com/codeartstudios/digisto-app/issues/new"
+                linkUrl: "https://github.com/koaleygroup/digisto-pos/issues/new"
             }
 
             AboutLink {

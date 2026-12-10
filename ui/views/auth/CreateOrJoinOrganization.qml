@@ -131,7 +131,7 @@ DsPage {
                 onSecondaryAction: workspaceinput.text = ""
 
                 beforeItem: DsLabel {
-                    text: qsTr("https://digisto.app/co/")
+                    text: qsTr("https://digisto.koaleygroup.dev/co/")
                     fontSize: Theme.smFontSize
                     color: Theme.txtHintColor
                 }

@@ -47,31 +47,22 @@ function Home() {
 
   return (
     <main>
-      {/* Hero: brand first, one headline, one sentence, CTA, full-bleed product image */}
+      {/* One composition: brand + copy on a calm plane, sharp product shot as the visual anchor */}
       <section
         aria-labelledby="hero-brand"
-        className="relative isolate min-h-[calc(100svh-3.5rem)] overflow-hidden border-b"
+        className="relative isolate grid min-h-[calc(100svh-3.5rem)] border-b lg:grid-cols-[minmax(20rem,28rem)_minmax(0,1fr)]"
       >
-        <div className="absolute inset-0 -z-10">
-          <img
-            src="/images/dashboard.png"
-            alt=""
-            className="size-full object-cover object-top opacity-[0.18] dark:opacity-[0.28]"
-          />
-          <div className="absolute inset-0 bg-gradient-to-b from-background via-background/85 to-background" />
-        </div>
-
-        <div className="mx-auto flex min-h-[calc(100svh-3.5rem)] max-w-6xl flex-col justify-center px-4 py-16 sm:px-10 sm:py-20">
+        <div className="relative z-10 flex flex-col justify-center bg-background px-4 py-14 sm:px-10 sm:py-16 lg:py-20">
           <p
             id="hero-brand"
-            className="animate-in fade-in slide-in-from-bottom-2 text-[clamp(2.75rem,8vw,5.5rem)] leading-[0.95] font-semibold tracking-[-0.04em] text-foreground duration-700"
+            className="animate-in fade-in slide-in-from-bottom-2 text-[clamp(2.75rem,7vw,4.75rem)] leading-[0.95] font-semibold tracking-[-0.04em] text-foreground duration-700"
           >
             Digisto
           </p>
-          <h1 className="animate-in fade-in slide-in-from-bottom-3 mt-5 max-w-2xl text-[clamp(1.35rem,3.2vw,2rem)] leading-[1.25] font-medium tracking-[-0.02em] text-pretty duration-700 delay-100 fill-mode-both">
+          <h1 className="animate-in fade-in slide-in-from-bottom-3 mt-5 max-w-md text-[clamp(1.25rem,2.6vw,1.75rem)] leading-[1.3] font-medium tracking-[-0.02em] text-pretty duration-700 delay-100 fill-mode-both">
             {site.tagline}
           </h1>
-          <p className="animate-in fade-in slide-in-from-bottom-3 mt-4 max-w-xl text-[17px] leading-[1.55] text-pretty text-muted-foreground duration-700 delay-200 fill-mode-both">
+          <p className="animate-in fade-in slide-in-from-bottom-3 mt-4 max-w-md text-[17px] leading-[1.55] text-pretty text-muted-foreground duration-700 delay-200 fill-mode-both">
             A native Qt till for shops—sales, stock, and credit stay on the machine you run it on.
           </p>
           <div className="animate-in fade-in slide-in-from-bottom-3 mt-10 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center duration-700 delay-300 fill-mode-both">
@@ -86,23 +77,21 @@ function Home() {
             <Link
               to="/docs/$"
               params={{ _splat: "getting-started" }}
-              className="group inline-flex h-11 items-center justify-center gap-2 rounded-sm border bg-card/80 px-5 text-sm font-medium backdrop-blur transition-colors hover:border-foreground/25 max-sm:w-full"
+              className="group inline-flex h-11 items-center justify-center gap-2 rounded-sm border bg-card px-5 text-sm font-medium transition-colors hover:border-foreground/25 max-sm:w-full"
             >
               Get started
               <ArrowRightIcon className="size-4 transition-transform group-hover:translate-x-0.5" />
             </Link>
           </div>
         </div>
-      </section>
 
-      <section aria-label="Product preview" className="border-b px-4 py-12 sm:px-10 sm:py-16">
-        <div className="mx-auto max-w-6xl overflow-hidden rounded-md border bg-card shadow-[0_24px_80px_-40px_rgba(0,0,0,0.35)] transition-transform duration-500 hover:-translate-y-0.5">
+        <div className="relative min-h-[40vh] overflow-hidden bg-muted lg:min-h-0">
           <img
             src="/images/dashboard.png"
             alt="Digisto dashboard showing sales and inventory summary"
             width={3200}
             height={1904}
-            className="w-full"
+            className="absolute inset-0 size-full object-cover object-top animate-in fade-in duration-1000"
           />
         </div>
       </section>

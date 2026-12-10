@@ -21,10 +21,10 @@ Many small retailers juggle a cash drawer, a spreadsheet, and a separate credit 
 - **Clients** for credit balances
 - **Staff** and **Settings** for day-to-day operation
 
-We ship as a Linux **AppImage** from [GitHub Releases](https://github.com/codeartstudios/digisto-app/releases).
+We ship as a Linux **AppImage** from [GitHub Releases](https://github.com/koaleygroup/digisto-pos/releases).
 
 ## What comes next
 
-Receipt printers, more payment integrations, and richer reporting are on the roadmap. Follow the [blog](/blog) and star the [repository](https://github.com/codeartstudios/digisto-app) to watch releases.
+Receipt printers, more payment integrations, and richer reporting are on the roadmap. Follow the [blog](/blog) and star the [repository](https://github.com/koaleygroup/digisto-pos) to watch releases.
 
 Ready to try it? Start with the [getting started guide](/docs/getting-started).

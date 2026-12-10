@@ -24,7 +24,7 @@ Set `DIGISTO_MB_DEV=false` to disable MantisBase dev mode (it defaults to enable
 - `src/` — application controller, printing, requests, config
 - `ui/` — QML views, controls, and popups
 - `digisto-mb/` — MantisBase host, schema, commerce routes
-- `docs/` — documentation (also rendered at [digisto.app/docs](https://digisto.app/docs))
+- `docs/` — documentation (also rendered at [digisto.koaleygroup.dev/docs](https://digisto.koaleygroup.dev/docs))
 - `website/` — marketing site, docs renderer, and blog
 - `packaging/` — AppImage build scripts
 
@@ -36,4 +36,4 @@ GitHub Actions build the Linux AppImage on tagged releases. Asset names follow `
 
 ## Contributing
 
-Issues and pull requests are welcome at [github.com/codeartstudios/digisto-app](https://github.com/codeartstudios/digisto-app). See the repository README for build prerequisites (Qt 6, CMake, compiler toolchain).
+Issues and pull requests are welcome at [github.com/koaleygroup/digisto-pos](https://github.com/koaleygroup/digisto-pos). See the repository README for build prerequisites (Qt 6, CMake, compiler toolchain).

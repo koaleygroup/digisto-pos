@@ -1,14 +1,13 @@
 export const site = {
   name: "Digisto",
-  url: "https://digisto.app",
+  url: "https://digisto.koaleygroup.dev",
   title: "Digisto — Counter sales, stock, and credit in one till",
   tagline: "Counter sales, stock, and credit in one till.",
   description:
     "Digisto is a point of sale and inventory desktop app for shops. Ring up sales, receive stock, keep credit customers and their repayments, and review the books, all on one till that keeps its data on the machine.",
-  repo: "https://github.com/codeartstudios/digisto-app",
-  releases: "https://github.com/codeartstudios/digisto-app/releases",
+  repo: "https://github.com/koaleygroup/digisto-pos",
+  releases: "https://github.com/koaleygroup/digisto-pos/releases",
   company: { name: "Koaley Group", url: "https://koaleygroup.dev" },
-  productPage: "https://digisto.koaleygroup.dev",
   author: { name: "Allan Koech", github: "allankoechke" },
 }
 

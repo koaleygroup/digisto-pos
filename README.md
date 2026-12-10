@@ -41,7 +41,7 @@ Organization onboarding is temporarily disabled; schema/compatibility fields rem
 
 ## Getting Started
 
-The product site, docs, and blog live at [https://digisto.app](https://digisto.app) (source under `website/` and `docs/`).
+The product site, docs, and blog live at [https://digisto.koaleygroup.dev](https://digisto.koaleygroup.dev) (source under `website/` and `docs/`).
 
 ```sh
 # Download the latest Linux AppImage from GitHub Releases, then:

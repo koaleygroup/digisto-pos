@@ -4,7 +4,7 @@
   "main": "./worker.js",
   "compatibility_date": "2026-09-01",
   "preview_urls": true,
-  "routes": [{ "pattern": "digisto.app", "custom_domain": true }],
+  "routes": [{ "pattern": "digisto.koaleygroup.dev", "custom_domain": true }],
   "assets": {
     "directory": "./dist/client",
     "binding": "ASSETS",

@@ -168,7 +168,7 @@ DsDrawer {
                         labelShown: false
                         text: dsController.organization.workspace
                         color: Theme.bodyColor
-                        input.placeholderText: qsTr("https://digisto.app/co/__")
+                        input.placeholderText: qsTr("https://digisto.koaleygroup.dev/co/__")
                         Layout.minimumWidth: 300
 
                         onTextChanged: setKey('workspace', text)
@@ -193,7 +193,7 @@ DsDrawer {
                         labelShown: false
                         color: Theme.bodyColor
                         text: dsController.baseUrl
-                        input.placeholderText: qsTr("https://digisto.app")
+                        input.placeholderText: qsTr("https://digisto.koaleygroup.dev")
                         Layout.minimumWidth: 300
                     }
                 }

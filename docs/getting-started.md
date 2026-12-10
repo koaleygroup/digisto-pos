@@ -10,7 +10,7 @@ Digisto runs as a native Linux desktop app. This guide walks through downloading
 
 ## Download and run
 
-1. Grab the latest **Digisto-POS-** AppImage from [GitHub Releases](https://github.com/codeartstudios/digisto-app/releases).
+1. Grab the latest **Digisto-POS-** AppImage from [GitHub Releases](https://github.com/koaleygroup/digisto-pos/releases).
 2. Make it executable and run it:
 
 ```sh

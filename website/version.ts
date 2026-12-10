@@ -7,11 +7,11 @@
 import fs from "node:fs"
 import path from "node:path"
 
-const defaultRepo = "codeartstudios/digisto-app"
+const defaultRepo = "koaleygroup/digisto-pos"
 const semver = /^v?(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]*[0-9A-Za-z])?)$/
 
 export interface FetchVersionOptions {
-  /** Repository in "owner/name" form. Defaults to "codeartstudios/digisto-app". */
+  /** Repository in "owner/name" form. Defaults to "koaleygroup/digisto-pos". */
   repo?: string
   /** Version to use if GitHub cannot be reached. */
   fallback?: string

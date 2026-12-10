@@ -4,7 +4,7 @@ Digisto ships as a single **AppImage** for Linux x86_64. There is no Windows or 
 
 ## Latest release
 
-Download from [GitHub Releases](https://github.com/codeartstudios/digisto-app/releases). The asset name follows:
+Download from [GitHub Releases](https://github.com/koaleygroup/digisto-pos/releases). The asset name follows:
 
 ```text
 Digisto-POS-<version>-x86_64.AppImage
@@ -13,7 +13,7 @@ Digisto-POS-<version>-x86_64.AppImage
 Example URL (version is injected at site build time):
 
 ```text
-https://github.com/codeartstudios/digisto-app/releases/download/v0.26.0/Digisto-POS-0.26.0-x86_64.AppImage
+https://github.com/koaleygroup/digisto-pos/releases/download/v0.26.0/Digisto-POS-0.26.0-x86_64.AppImage
 ```
 
 Pre-releases may appear while Digisto is in alpha; the product site advertises the newest release including pre-releases.
@@ -21,7 +21,7 @@ Pre-releases may appear while Digisto is in alpha; the product site advertises t
 ## Install steps
 
 ```sh
-curl -LO "https://github.com/codeartstudios/digisto-app/releases/download/v0.26.0/Digisto-POS-0.26.0-x86_64.AppImage"
+curl -LO "https://github.com/koaleygroup/digisto-pos/releases/download/v0.26.0/Digisto-POS-0.26.0-x86_64.AppImage"
 chmod +x Digisto-POS-0.26.0-x86_64.AppImage
 ./Digisto-POS-0.26.0-x86_64.AppImage
 ```

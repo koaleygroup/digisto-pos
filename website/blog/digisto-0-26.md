@@ -14,7 +14,7 @@ cover: "0.26"
 - Dashboard layout improvements for daily sales overview
 - Till flow tweaks for faster line-item entry
 - Stock list performance on larger catalogues
-- Documentation on [digisto.app/docs](/docs) aligned with the app
+- Documentation on [digisto.koaleygroup.dev/docs](/docs) aligned with the app
 
 ## Download
 
@@ -24,7 +24,7 @@ Linux x86_64 AppImage:
 Digisto-POS-0.26.0-x86_64.AppImage
 ```
 
-Grab it from [Releases](https://github.com/codeartstudios/digisto-app/releases/tag/v0.26.0) or follow the [download guide](/docs/download).
+Grab it from [Releases](https://github.com/koaleygroup/digisto-pos/releases/tag/v0.26.0) or follow the [download guide](/docs/download).
 
 ## Upgrade notes
 
