@@ -10,6 +10,73 @@ DsPage {
     title: qsTr("Welcome")
     headerShown: false
 
+    component Separator : Item {
+        implicitWidth: 3
+        implicitHeight: Theme.smFontSize
+
+        Rectangle {
+            height: Theme.smFontSize
+            width: 1
+            color: Theme.txtHintColor
+            anchors.centerIn: parent
+        }
+    }
+
+    component WelcomeLink : Item {
+        id: link
+        property string prefixLabel: ""
+        property string label: ""
+        property string linkUrl: ""
+        property string iconType: ""
+        property bool prefixIconShown: true
+        implicitWidth: linkRow.implicitWidth
+        implicitHeight: linkRow.implicitHeight
+
+        RowLayout {
+            id: linkRow
+            spacing: 4
+
+            DsLabel {
+                Layout.alignment: Qt.AlignVCenter
+                text: link.prefixLabel
+                fontSize: Theme.smFontSize
+                color: Theme.txtHintColor
+                visible: link.prefixLabel!=""
+            }
+
+            DsIcon {
+                Layout.alignment: Qt.AlignVCenter
+                iconType: link.iconType
+                iconSize: Theme.smFontSize
+                iconColor: linkMa.containsMouse ? Theme.primaryColor : Theme.infoColor
+                visible: link.prefixIconShown
+            }
+
+            DsLabel {
+                Layout.alignment: Qt.AlignVCenter
+                text: link.label
+                fontSize: Theme.smFontSize
+                color: linkMa.containsMouse ? Theme.primaryColor : Theme.infoColor
+            }
+
+            DsIcon {
+                Layout.alignment: Qt.AlignVCenter
+                iconType: link.iconType
+                iconSize: Theme.smFontSize
+                iconColor: linkMa.containsMouse ? Theme.primaryColor : Theme.infoColor
+                visible: !link.prefixIconShown
+            }
+        }
+
+        MouseArea {
+            id: linkMa
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: Qt.openUrlExternally(link.linkUrl)
+        }
+    }
+
     readonly property var features: [
         {
             icon: IconType.cashRegister,
@@ -40,7 +107,10 @@ DsPage {
 
     Flickable {
         id: scroller
-        anchors.fill: parent
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.bottom: footerRule.top
         contentWidth: width
         contentHeight: Math.max(height, panel.implicitHeight + Theme.baseSpacing * 2)
         clip: true
@@ -164,6 +234,58 @@ DsPage {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    Rectangle {
+        id: footerRule
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: footer.top
+        height: 1
+        color: Theme.baseAlt1Color
+    }
+
+    Item {
+        id: footer
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        height: footerLine.implicitHeight + Theme.smSpacing
+
+        Row {
+            id: footerLine
+            anchors.centerIn: parent
+            spacing: Theme.xsSpacing
+
+            WelcomeLink {
+                iconType: IconType.world
+                prefixIconShown: false
+                prefixLabel: qsTr("A product of")
+                label: qsTr("Koaley Group")
+                linkUrl: "https://koaleygroup.dev"
+                anchors.verticalCenter: parent.verticalCenter
+            }
+
+            Separator { anchors.verticalCenter: parent.verticalCenter }
+
+            WelcomeLink {
+                iconType: IconType.worldWww
+                prefixLabel: qsTr("Website:")
+                label: qsTr("digisto.koaleygroup.dev")
+                linkUrl: "https://digisto.koaleygroup.dev"
+                anchors.verticalCenter: parent.verticalCenter
+            }
+
+            Separator { anchors.verticalCenter: parent.verticalCenter }
+
+            WelcomeLink {
+                iconType: IconType.mail
+                prefixLabel: qsTr("Support:")
+                label: qsTr("hello@codeart.co.ke")
+                linkUrl: "mailto:hello@codeart.co.ke"
+                anchors.verticalCenter: parent.verticalCenter
             }
         }
     }
