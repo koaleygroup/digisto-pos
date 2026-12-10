@@ -4,7 +4,7 @@
 
 Digisto is a professional POS (Point of Sale) and inventory management software designed for businesses to efficiently manage sales, stock, and operations. Built with **Qt/C++** and powered by an embedded **MantisBase** backend in combined mode (single process).
 
-![](./docs/dashboard.png)
+![](./docs/images/dashboard.png)
 
 ## Features
 
@@ -15,7 +15,7 @@ Digisto is a professional POS (Point of Sale) and inventory management software 
 - **Dashboard Insights**: Quick view of sales trends, stock levels, and business performance.
 - **User-Friendly Interface**: Designed for ease of use with a professional and clean UI.
 
-![](./docs/products.png)
+![](./docs/images/products.png)
 
 ## Technology Stack
 
@@ -41,9 +41,19 @@ Organization onboarding is temporarily disabled; schema/compatibility fields rem
 
 ## Getting Started
 
-Coming soon! The official website will be available at [https://digisto.app](https://digisto.app).
+The product site, docs, and blog live at [https://digisto.app](https://digisto.app) (source under `website/` and `docs/`).
 
-Stay tuned for installation guides, setup instructions, and release updates.
+```sh
+# Download the latest Linux AppImage from GitHub Releases, then:
+chmod +x Digisto-POS-*-x86_64.AppImage
+./Digisto-POS-*-x86_64.AppImage
+```
+
+Local site preview:
+
+```sh
+cd website && npm install && npm run dev
+```
 
 ---
 

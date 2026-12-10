@@ -1,0 +1,12 @@
+/docs.md
+  Content-Type: text/markdown; charset=utf-8
+/docs/*.md
+  Content-Type: text/markdown; charset=utf-8
+/llms.txt
+  Content-Type: text/plain; charset=utf-8
+/llms-full.txt
+  Content-Type: text/plain; charset=utf-8
+/images/*
+  Cache-Control: public, max-age=31536000, immutable
+/docs/images/*
+  Cache-Control: public, max-age=31536000, immutable

@@ -1,0 +1,102 @@
+name: Windows deploy
+
+on:
+  push:
+    tags:
+      - "v*"
+      - "[0-9]*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  MANTISBASE_VERSION: "v0.4.9"
+  QT_VERSION: "6.12.1"
+
+jobs:
+  windows:
+    name: x86_64 Release deploy zip
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Download MantisBase Windows cpp-dev
+        shell: pwsh
+        run: |
+          $ver = "${{ env.MANTISBASE_VERSION }}"
+          $zip = "mantisbase_${ver}-windows-cpp-dev.zip"
+          $url = "https://github.com/allankoechke/mantisbase/releases/download/${ver}/${zip}"
+          $dest = Join-Path $env:RUNNER_TEMP "mantisbase-windows-cpp-dev"
+          New-Item -ItemType Directory -Force -Path $dest | Out-Null
+          $zipPath = Join-Path $env:RUNNER_TEMP $zip
+          Write-Host "Downloading $url"
+          Invoke-WebRequest -Uri $url -OutFile $zipPath
+          Expand-Archive -LiteralPath $zipPath -DestinationPath $dest -Force
+          # Zip may contain a single top-level folder or files at the root.
+          $cmake = Get-ChildItem -Path $dest -Recurse -Filter "MantisBaseConfig.cmake" |
+            Select-Object -First 1
+          if (-not $cmake) {
+            throw "MantisBaseConfig.cmake not found after extracting $zip"
+          }
+          $root = (Resolve-Path (Join-Path $cmake.Directory.FullName "..")).Path
+          "MANTISBASE_DIR=$root" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Host "MANTISBASE_DIR=$root"
+
+      - name: Install Qt ${{ env.QT_VERSION }} (MinGW)
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: windows
+          target: desktop
+          arch: win64_mingw
+          modules: qt5compat qtshadertools qtwebview qtimageformats
+          tools: tools_mingw1510
+          cache: true
+          aqtversion: "==3.3.*"
+
+      - name: Build Release deploy zip
+        shell: pwsh
+        run: |
+          if (-not $env:QT_ROOT_DIR) {
+            throw "QT_ROOT_DIR was not set by install-qt-action."
+          }
+          Write-Host "QT_ROOT_DIR=$($env:QT_ROOT_DIR)"
+          Write-Host "MANTISBASE_DIR=$($env:MANTISBASE_DIR)"
+          & .\packaging\make-windows-deploy.ps1 -MantisBaseDir $env:MANTISBASE_DIR
+
+      - name: Upload deploy zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: Digisto-POS-windows-x86_64
+          path: dist/Digisto-POS-*-windows-x86_64.zip
+          if-no-files-found: error
+
+      - name: Publish GitHub Release asset
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          notes="dist/release-notes.md"
+          kind="$(python packaging/release-notes.py "$tag" "$notes")"
+          flags=()
+          if [[ "$kind" == prerelease ]]; then
+            flags+=(--prerelease --latest=false)
+          else
+            flags+=(--latest)
+          fi
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release edit "$tag" --title "Digisto POS ${tag}" --notes-file "$notes" "${flags[@]}"
+            gh release upload "$tag" dist/Digisto-POS-*-windows-x86_64.zip --clobber
+          else
+            gh release create "$tag" dist/Digisto-POS-*-windows-x86_64.zip \
+              --title "Digisto POS ${tag}" \
+              --notes-file "$notes" \
+              "${flags[@]}"
+          fi

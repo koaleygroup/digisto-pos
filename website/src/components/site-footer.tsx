@@ -1,0 +1,36 @@
+import { Link } from "@tanstack/react-router"
+
+import { appImageUrl, isPrerelease, site } from "@/lib/site"
+
+export function SiteFooter() {
+  const version = __APP_VERSION__
+  const prerelease = isPrerelease(version)
+  return (
+    <footer className="frame label flex flex-wrap items-center justify-between gap-4 border-t px-4 py-6 sm:px-6">
+      <span>
+        {site.name} v{version}
+        {prerelease ? " (pre-release)" : ""} ·{" "}
+        <a href={site.company.url} className="hover:text-foreground">
+          {site.company.name}
+        </a>
+      </span>
+      <nav className="flex flex-wrap gap-x-6 gap-y-2">
+        <Link to="/docs" className="hover:text-foreground">
+          Docs
+        </Link>
+        <Link to="/blog" className="hover:text-foreground">
+          Blog
+        </Link>
+        <a href={appImageUrl(version)} className="hover:text-foreground">
+          Linux AppImage
+        </a>
+        <a href={site.releases} className="hover:text-foreground">
+          Releases
+        </a>
+        <a href={site.repo} className="hover:text-foreground">
+          GitHub
+        </a>
+      </nav>
+    </footer>
+  )
+}
