@@ -30,6 +30,12 @@ find_package(
         PrintSupport
 )
 
+option(DIGISTO_BUILD_TESTS "Build Digisto unit, integration, and QML tests" ON)
+if(DIGISTO_BUILD_TESTS)
+    find_package(Qt6 6.4 REQUIRED COMPONENTS Test QuickTest)
+    enable_testing()
+endif()
+
 qt_standard_project_setup()
 
 include(GNUInstallDirs)
@@ -92,6 +98,9 @@ target_link_libraries(digisto-pos
 add_subdirectory(digisto-mb)
 target_link_libraries(digisto-pos PRIVATE digisto-mb)
 
+if(DIGISTO_BUILD_TESTS)
+    add_subdirectory(tests)
+endif()
 
 install(TARGETS digisto-pos
     BUNDLE DESTINATION .

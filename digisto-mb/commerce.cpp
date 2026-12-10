@@ -341,11 +341,17 @@ Quote priceCart(const ::mb::MantisBase& app, const ::mb::json& body, const ::mb:
         draft.manualOff = manualOff;
         draft.label = label;
         draft.promotionId = promotionId;
+        // Prefer sku; fall back to barcode. Do not nest .value() calls — the
+        // fallback is evaluated eagerly and null barcode fields throw.
+        std::string sku = jsonString(*product, "sku");
+        if (sku.empty()) {
+            sku = jsonString(*product, "barcode");
+        }
         draft.receipt = {
             {"id", productId},
-            {"name", product->value("name", "")},
-            {"unit", product->value("unit", "")},
-            {"sku", product->value("sku", product->value("barcode", ""))},
+            {"name", jsonString(*product, "name")},
+            {"unit", jsonString(*product, "unit")},
+            {"sku", sku},
             {"quantity", qty},
             {"list_unit_price", listUnit},
             {"selling_price", unit},

@@ -1,0 +1,64 @@
+name: Tests
+
+on:
+  push:
+    branches: [master, main, "feature/**", "fix/**"]
+  pull_request:
+    branches: [master, main]
+
+concurrency:
+  group: tests-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux-tests:
+    name: Linux Qt Test / CTest
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install system packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential \
+            ninja-build \
+            cmake \
+            libpq-dev \
+            uuid-dev \
+            libgl1-mesa-dev \
+            libxkbcommon-dev \
+            libegl1 \
+            libxcb-cursor0 \
+            libxcb-xinerama0 \
+            libdbus-1-3 \
+            libcups2
+
+      - name: Install Qt 6.12.1
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: "6.12.1"
+          host: linux
+          target: desktop
+          arch: linux_gcc_64
+          modules: qt5compat qtshadertools qtwebview qtimageformats
+          cache: true
+          install-deps: true
+
+      - name: Configure
+        run: |
+          cmake -S . -B build/tests -G Ninja \
+            -DCMAKE_BUILD_TYPE=Debug \
+            -DCMAKE_PREFIX_PATH="${QT_ROOT_DIR}" \
+            -DDIGISTO_BUILD_TESTS=ON
+
+      - name: Build tests
+        run: cmake --build build/tests --target test_access test_commerce_flow test_qml digisto-mb
+
+      - name: Run CTest
+        working-directory: build/tests
+        env:
+          QT_QPA_PLATFORM: offscreen
+          QT_QUICK_BACKEND: software
+        run: ctest --output-on-failure --timeout 120
