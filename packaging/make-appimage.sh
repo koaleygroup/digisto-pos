@@ -98,6 +98,11 @@ fi
 
 PQ_LIB="$(resolve_soname libpq.so.5)"
 UUID_LIB="$(resolve_soname libuuid.so.1)"
+SHADERTOOLS_LIB="${QT_ROOT_DIR}/lib/libQt6ShaderTools.so.6"
+if [[ ! -e "${SHADERTOOLS_LIB}" ]]; then
+    echo "Qt is missing ${SHADERTOOLS_LIB}. Install the qtshadertools module; Qt5Compat GraphicalEffects needs it." >&2
+    exit 1
+fi
 BIN="${BUILD_DIR}/digisto-pos"
 MB_LIB="${BUILD_DIR}/digisto-mb/libdigisto-mb.so"
 MANTIS_LIB="${ROOT}/3rdParty/mantisbase/libs/x86/libmantisbase.so"
@@ -133,6 +138,7 @@ export LDAI_OUTPUT="Digisto-POS-${VERSION}-x86_64.AppImage"
         --library "${MANTIS_LIB}" \
         --library "${PQ_LIB}" \
         --library "${UUID_LIB}" \
+        --library "${SHADERTOOLS_LIB}" \
         --desktop-file "${ROOT}/packaging/digisto-pos.desktop" \
         --icon-file "${ROOT}/packaging/digisto-pos.png" \
         --plugin qt
@@ -151,6 +157,7 @@ for name in \
     libQt6Network.so.6 \
     libQt6Widgets.so.6 \
     libQt6PrintSupport.so.6 \
+    libQt6ShaderTools.so.6 \
     libpq.so.5 \
     libuuid.so.1 \
     libcups.so.2 \

@@ -41,7 +41,7 @@ jobs:
           host: linux
           target: desktop
           arch: linux_gcc_64
-          modules: qt5compat qtwebview qtimageformats
+          modules: qt5compat qtshadertools qtwebview qtimageformats
           cache: true
           install-deps: true
 
