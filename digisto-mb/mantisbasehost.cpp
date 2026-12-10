@@ -88,8 +88,18 @@ MantisBaseHost::MantisBaseHost(const QString& baseDir, int port, bool devMode)
 
 MantisBaseHost::~MantisBaseHost()
 {
+    stop();
+}
+
+void MantisBaseHost::stop()
+{
     if (m_app) {
         m_app->close();
+    }
+    if (isRunning() && !wait(15000)) {
+        qWarning() << "MantisBaseHost did not stop within 15s; terminating thread";
+        terminate();
+        wait(2000);
     }
 }
 

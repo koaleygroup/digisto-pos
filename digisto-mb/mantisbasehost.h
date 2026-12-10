@@ -22,6 +22,8 @@ public:
     ~MantisBaseHost() override;
 
     void run() override;
+    /** Close the embedded server and wait for the host thread to finish. */
+    void stop();
     bool isServerRunning() const;
     bool waitUntilReady(int timeoutMs = 8000, int intervalMs = 150) const;
 
