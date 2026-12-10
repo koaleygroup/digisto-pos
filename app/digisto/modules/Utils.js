@@ -247,45 +247,52 @@ function last3Months() {
 }
 
 
-function last7DaysDates() {
+// Inclusive rolling windows ending today (local midnight via startDateUTC).
+// dayCount=7 => current starts today-6 (7 days incl. today); previous starts today-13.
+// Keep pill totals and chart buckets on the same bounds — do not use today-N for an N-day window.
+function rollingDayWindowStarts(dayCount) {
     const today = new Date();
-    const sevenDaysAgo = new Date();
-    const fourteenDaysAgo = new Date();
+    const currentStart = new Date(today);
+    currentStart.setDate(today.getDate() - (dayCount - 1));
 
-    sevenDaysAgo.setDate(today.getDate() - 7);
-    fourteenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+    const previousStart = new Date(today);
+    previousStart.setDate(today.getDate() - (2 * dayCount - 1));
 
+    return { currentStart: currentStart, previousStart: previousStart }
+}
+
+function rollingDayWindowDates(dayCount) {
+    const starts = rollingDayWindowStarts(dayCount)
     return {
-        'current': startDateUTC(sevenDaysAgo),
-        'previous': startDateUTC(fourteenDaysAgo)
+        'current': startDateUTC(starts.currentStart),
+        'previous': startDateUTC(starts.previousStart)
     }
+}
+
+function last7DaysDates() {
+    return rollingDayWindowDates(7)
 }
 
 function last30DaysDates() {
+    return rollingDayWindowDates(30)
+}
+
+function last3MonthsStarts() {
     const today = new Date();
-    const thirtyDaysAgo = new Date();
-    const sixtyDaysAgo = new Date();
+    const currentStart = new Date(today);
+    currentStart.setMonth(today.getMonth() - 3);
 
-    thirtyDaysAgo.setDate(today.getDate() - 30);
-    sixtyDaysAgo.setDate(today.getDate() - 60);
+    const previousStart = new Date(today);
+    previousStart.setMonth(today.getMonth() - 6);
 
-    return {
-        'current': startDateUTC(thirtyDaysAgo),
-        'previous': startDateUTC(sixtyDaysAgo)
-    }
+    return { currentStart: currentStart, previousStart: previousStart }
 }
 
 function last3MonthsDates() {
-    const today = new Date();
-    const threeMonthsAgo = new Date();
-    const sixMonthsAgo = new Date();
-
-    threeMonthsAgo.setMonth(today.getMonth() - 3);
-    sixMonthsAgo.setMonth(threeMonthsAgo.getMonth() - 3);
-
+    const starts = last3MonthsStarts()
     return {
-        'current': startDateUTC(threeMonthsAgo),
-        'previous': startDateUTC(sixMonthsAgo)
+        'current': startDateUTC(starts.currentStart),
+        'previous': startDateUTC(starts.previousStart)
     }
 }
 
